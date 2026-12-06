@@ -1,0 +1,195 @@
+// Server-side application service: one store, the adapters, and the command dispatcher.
+// Screens never contain business rules; they send commands here.
+import "server-only";
+import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import path from "node:path";
+import { mockAdapters, type Adapters } from "../adapters";
+import { Ctx } from "../domain/context";
+import { DomainError } from "../domain/errors";
+import type { Snapshot } from "../domain/store";
+import type { Actor, User } from "../domain/types";
+import * as catalogue from "../domain/commands/catalogue";
+import * as certify from "../domain/commands/certify";
+import * as compliance from "../domain/commands/compliance";
+import * as contracts from "../domain/commands/contracts";
+import * as listings from "../domain/commands/listings";
+import * as participants from "../domain/commands/participants";
+import * as settlement from "../domain/commands/settlement";
+import * as trading from "../domain/commands/trading";
+import * as warehouse from "../domain/commands/warehouse";
+import { reconcile } from "../domain/queries";
+import { SqliteStore } from "./sqliteStore";
+
+const DATA_DIR = path.join(process.cwd(), "data");
+const DB_PATH = path.join(DATA_DIR, "kdcm.db");
+const SEED_PATH = path.join(process.cwd(), "seed", "seed.json");
+
+type G = typeof globalThis & { __kdcm?: { store: SqliteStore; adapters: Adapters } };
+const g = globalThis as G;
+
+function loadSeed(): Snapshot {
+  return JSON.parse(readFileSync(SEED_PATH, "utf8"));
+}
+
+export function market() {
+  if (!g.__kdcm) {
+    mkdirSync(DATA_DIR, { recursive: true });
+    const delay = Number(process.env.KDCM_ADAPTER_DELAY_MS ?? 600);
+    g.__kdcm = { store: SqliteStore.open(DB_PATH, loadSeed), adapters: mockAdapters(delay) };
+  }
+  return g.__kdcm;
+}
+
+export function store() {
+  return market().store;
+}
+
+/** One-click reset: discard the database and reload the seed (well under 5 seconds). */
+export function resetDemo() {
+  if (g.__kdcm) g.__kdcm.store.close();
+  g.__kdcm = undefined;
+  for (const f of [DB_PATH, DB_PATH + "-wal", DB_PATH + "-shm"]) if (existsSync(f)) rmSync(f);
+  const s = store();
+  Ctx.system(s).audit("demo.reset", "config", "demo", "Demo reset to the seed state");
+}
+
+export function userById(id: string | undefined): User | undefined {
+  return id ? store().get("users", id) : undefined;
+}
+
+export function actorFor(user: User): Actor {
+  return { userId: user.id, participantId: user.participantId, role: user.role };
+}
+
+type Args = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Handler = (ctx: Ctx, a: Args, ad: Adapters) => Promise<unknown> | unknown;
+
+/**
+ * Commands. Adapter calls (async, simulated) happen first; the domain change then runs
+ * synchronously inside one transaction.
+ */
+const COMMANDS: Record<string, Handler> = {
+  "participant.approve": (c, a) => participants.approveParticipant(c, a.id),
+  "participant.reject": (c, a) => participants.rejectParticipant(c, a.id, a.reason),
+  "participant.suspend": (c, a) => participants.suspendParticipant(c, a.id, a.reason),
+  "participant.reinstate": (c, a) => participants.reinstateParticipant(c, a.id),
+  "participant.kyc": async (c, a, ad) => {
+    c.authorize("participant.approve");
+    const p = c.get("participants", a.id, "Participant");
+    const r = await ad.identity.check(p);
+    return () => participants.recordKyc(c, p.id, r.result, r.ref);
+  },
+
+  "scheme.create": (c, a) => catalogue.createScheme(c, a as catalogue.SchemeInput),
+  "category.setGrades": (c, a) => catalogue.setCategoryGrades(c, a.categoryId, a.grades),
+  "qualityParameter.add": (c, a) => catalogue.addQualityParameter(c, a as never),
+
+  "lot.deliver": (c, a) => warehouse.deliverLot(c, a as warehouse.DeliverInput),
+  "inventory.intake": async (c, a, ad) => {
+    await ad.warehouse.intake(a.lotId, Number(a.bags));
+    return () => warehouse.recordIntake(c, { ...a, bags: Number(a.bags), netKg: Number(a.netKg), moisturePct: Number(a.moisturePct) } as warehouse.IntakeInput);
+  },
+  "inventory.sendForCertification": (c, a) => warehouse.sendForCertification(c, a.lotId),
+  "receipt.issue": async (c, a, ad) => {
+    c.authorize("receipt.issue");
+    const refs = await ad.registry.issue(a.lotId);
+    return () => warehouse.issueReceipt(c, a.lotId, refs);
+  },
+  "receipt.cancel": (c, a) => warehouse.cancelReceipt(c, a.id, a.reason),
+
+  "certification.record": (c, a) => certify.recordCertification(c, a as certify.RecordInput),
+  "certification.approve": (c, a) => certify.approveCertification(c, a.id),
+  "certification.reject": (c, a) => certify.rejectCertification(c, a.id, a.reason),
+  "certification.requestInfo": (c, a) => certify.requestMoreInformation(c, a.id, a.note),
+  "certification.resubmit": (c, a) => certify.resubmitCertification(c, a.id, a.results ?? {}),
+  "certification.addEvidence": (c, a) => certify.addEvidence(c, a.id, a.evidence),
+
+  "contract.edit": (c, a) => contracts.editContract(c, a.contractId, a.changes),
+  "contract.submit": async (c, a, ad) => {
+    c.authorize("contract.submit");
+    const spec = c.get("contracts", a.id, "Contract");
+    const { ref } = await ad.regulator.submitContract(spec.contractId, spec.version);
+    return () => contracts.submitContract(c, a.id, ref);
+  },
+  "contract.approve": async (c, a, ad) => {
+    c.authorize("contract.approve");
+    const spec = c.get("contracts", a.id, "Contract");
+    const d = await ad.regulator.decide(spec.regulatorRef ?? "");
+    return () => (d.approved ? contracts.approveContract(c, a.id) : contracts.returnContract(c, a.id, "Returned by CMA (simulated)"));
+  },
+
+  "listing.create": (c, a) => listings.createListing(c, { ...a, bags: Number(a.bags), reservePrice: Number(a.reservePrice) } as listings.CreateListingInput),
+  "listing.publish": (c, a) => listings.publishListing(c, a.id),
+  "listing.decline": (c, a) => listings.declineListing(c, a.id, a.reason),
+  "listing.withdraw": (c, a) => listings.withdrawListing(c, a.id, a.reason),
+
+  "order.place": (c, a) => trading.placeOrder(c, { listingId: a.listingId, price: Number(a.price), bags: Number(a.bags), clientId: a.clientId || undefined }),
+  "order.cancel": (c, a) => trading.cancelOrder(c, a.id),
+  "broker.acknowledge": (c, a) => trading.acknowledgeRiskDisclosure(c, a.brokerId, a.clientId),
+
+  "session.open": (c, a) => trading.openSession(c, a.contractId),
+  "session.close": (c, a) => trading.closeSession(c, a.id),
+  "session.halt": (c, a) => trading.haltSession(c, a.id),
+  "session.resume": (c, a) => trading.resumeSession(c, a.id),
+  "market.killSwitch": (c, a) => trading.setKillSwitch(c, !!a.on),
+
+  "settlement.confirmPayment": async (c, a, ad) => {
+    c.authorize("settlement.confirmPayment");
+    const t = c.get("trades", a.tradeId, "Trade");
+    const { bankRef } = await ad.bank.confirmPayment(t);
+    return () => settlement.confirmPayment(c, t.id, bankRef);
+  },
+  "settlement.confirmRelease": async (c, a, ad) => {
+    c.authorize("delivery.confirmRelease");
+    const t = c.get("trades", a.tradeId, "Trade");
+    const { releaseRef } = await ad.warehouse.release(t.ref, t.bags);
+    return () => settlement.confirmRelease(c, t.id, releaseRef);
+  },
+  "settlement.dispute": (c, a) => settlement.raiseDispute(c, a.tradeId, a.note),
+  "settlement.resolve": (c, a) => settlement.resolveDispute(c, a.tradeId, a.outcome, a.note),
+  "bank.reconcile": async (c, _a, ad) => {
+    c.authorize("settlement.reconcile");
+    const date = c.now().slice(0, 10);
+    const statement = await ad.bank.statement(c.store.list("accountEntries"), date);
+    return () => {
+      const r = reconcile(c.store, statement, date);
+      c.audit("bank.reconciliation_run", "accounts", "all", `${r.exceptions.length} exception(s)`, r);
+      return r;
+    };
+  },
+
+  "limits.set": (c, a) => compliance.setLimit(c, a.participantId, a.type, a.value === "" || a.value === null ? null : Number(a.value)),
+  "alert.review": (c, a) => compliance.reviewAlert(c, a.id, a.outcome),
+  "sandbox.update": (c, a) => compliance.updateSandbox(c, a.changes),
+  "clock.advance": (c) => compliance.advanceClock(c),
+};
+
+export type CommandResult = { ok: true; result: unknown } | { ok: false; error: string; code: string; problems?: string[] };
+
+export async function runCommand(user: User, name: string, args: Args): Promise<CommandResult> {
+  const { store: s, adapters } = market();
+  const handler = COMMANDS[name];
+  if (!handler) return { ok: false, error: `Unknown command ${name}.`, code: "unknown" };
+  const ctx = new Ctx(s, actorFor(user));
+  try {
+    // Sync handlers run inside one transaction. Adapter handlers return a promise of a thunk:
+    // the simulated external call completes first, then the thunk runs in a transaction.
+    const isAsync = handler.constructor.name === "AsyncFunction";
+    const result: unknown = isAsync
+      ? s.transaction((await handler(ctx, args ?? {}, adapters)) as () => unknown)
+      : s.transaction(() => handler(ctx, args ?? {}, adapters));
+    // Order refusals come back as a result (the rejected order is kept); surface them as errors too.
+    if (result && typeof result === "object" && "ok" in result && (result as { ok: boolean }).ok === false) {
+      const r = result as unknown as { reason: string };
+      return { ok: false, error: r.reason, code: "order_refused" };
+    }
+    return { ok: true, result };
+  } catch (e) {
+    if (e instanceof DomainError) {
+      ctx.audit("refused", name, String(args?.id ?? args?.lotId ?? args?.listingId ?? args?.tradeId ?? "-"), e.message, { code: e.code, args });
+      return { ok: false, error: e.message, code: e.code, problems: e.details?.problems as string[] | undefined };
+    }
+    console.error(e);
+    return { ok: false, error: "Something went wrong on the server. The action was not applied.", code: "server_error" };
+  }
+}

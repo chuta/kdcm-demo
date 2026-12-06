@@ -63,10 +63,10 @@ export interface Snapshot {
 const clone = <T>(v: T): T => (v === undefined ? v : structuredClone(v));
 
 export class InMemoryStore implements Store {
-  private data: { [C in CollectionName]: Map<string, Collections[C]> };
-  private config: MarketConfig;
-  private audit: AuditEvent[];
-  private seqs: Record<string, number>;
+  protected data: { [C in CollectionName]: Map<string, Collections[C]> };
+  protected config: MarketConfig;
+  protected audit: AuditEvent[];
+  protected seqs: Record<string, number>;
 
   constructor(snapshot: Snapshot) {
     this.data = {} as never;

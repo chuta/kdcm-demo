@@ -1,0 +1,36 @@
+"use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { ROLE_HOME } from "./client";
+
+const LINKS: [string, string, string?][] = [
+  ["/admin", "Exchange admin", "admin"],
+  ["/warehouse", "Warehouse", "warehouse"],
+  ["/certification", "Certification", "certifier"],
+  ["/cooperative", "Cooperative", "cooperative"],
+  ["/buyer", "Buyer", "buyer"],
+  ["/broker", "Broker", "broker"],
+  ["/bank", "Settlement bank", "bank"],
+  ["/compliance", "Compliance", "compliance"],
+  ["/market", "Public market data"],
+  ["/reports", "Reports"],
+  ["/audit", "Audit log"],
+];
+
+export function NavLinks({ role }: { role?: string }) {
+  const path = usePathname();
+  return (
+    <nav className="mx-auto flex max-w-[1240px] gap-1 overflow-x-auto px-3 pb-1.5 text-sm">
+      {LINKS.map(([href, text, r]) => {
+        const active = path === href || path.startsWith(href + "/");
+        const mine = r && ROLE_HOME[role ?? ""] === href;
+        return (
+          <Link key={href} href={href} className={`whitespace-nowrap rounded-md px-2.5 py-1 ${active ? "bg-stone-100 text-stone-900" : "text-stone-300 hover:bg-stone-800 hover:text-white"}`}>
+            {text}
+            {mine && <span className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-emerald-400 align-middle" title="Your role" />}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}

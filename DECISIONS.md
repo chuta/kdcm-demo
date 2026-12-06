@@ -390,8 +390,8 @@ The changes from the PRD are in **bold**.
 | Database | SQLite via better-sqlite3 behind a small storage port (D28), no ORM. Reset reloads `seed/seed.json`, in about 1 s |
 | Audit log | Append-only, enforced by SQLite triggers that reject UPDATE and DELETE on `audit_events`. Reset is the one exception, and it logs itself as event #1 |
 | Folders | `src/domain` (pure, no I/O), `src/adapters` (interfaces plus mocks, ~600 ms delay), `src/server` (services, permissions), `src/app` (UI) |
-| Tests | **Vitest** for each rule and state machine; **Playwright** for the hero-lot e2e |
-| Offline | Fonts and icons are bundled, and nothing is loaded from a CDN. Run with `npm run build && npm start`; needs Node 20+ |
+| Tests | **Vitest** for each rule and state machine (56 tests); a **Playwright** script (`e2e/hero.e2e.mjs`) drives the whole run of show through the real screens |
+| Offline | System fonts, no icon fonts, nothing loaded from a CDN or any other host. Once `npm install` has run, the demo needs no network. Run with `npm run demo`; needs Node 20+ |
 | Branding | Neutral interface. No UTribe styling on KDCM screens; footer reads "Concept demonstrator by UTribe" |
 
 ---
@@ -455,3 +455,27 @@ through the real commands, then writes `seed/seed.json`. Every seeded record
 therefore obeys the same rules and has an audit trail, so traceability works
 for old lots as well as the hero lot. A second warehouse, Thika Bulk Stores,
 has a suspended licence, so rule 2 can be shown.
+
+### D34 Demo users and the role picker
+- There is no login. A picker in the top bar sets a cookie naming the demo
+  user, and each role's workspace opens on choosing it.
+- Any workspace can be browsed as any user. When the user's role differs, the
+  page shows the role's default persona with a note, and every action is still
+  checked on the server, so a refused action is refused for real.
+
+### D35 The demo clock
+- The market runs on a stored clock, not the laptop's clock. Reset sets it to
+  Tue Dec 8, 2026 09:00 EAT, so every deadline and expiry on screen is the
+  same in every rehearsal.
+- "Advance one working day" (Sandbox controls) moves it forward and runs the
+  time rules: certificate and listing expiry, and T+5 settlement failure.
+
+### D36 Simulated delay
+Adapters wait 600 ms by default, so each "Simulated" step visibly takes a
+moment. `KDCM_ADAPTER_DELAY_MS=0` turns it off for tests.
+
+### D37 Backup recording
+`e2e/recordings/kdcm-run-of-show.mp4` is the scripted browser run of the whole
+run of show, about 2.5 minutes, with no sound. It is made by
+`npm run e2e:record` against a running server, so it can be remade after
+any change.

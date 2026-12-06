@@ -3,3 +3,5 @@ node_modules
 data/*.db*
 test-results
 playwright-report
+e2e-failure.png
+tsconfig.tsbuildinfo

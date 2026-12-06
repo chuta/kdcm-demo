@@ -1,0 +1,127 @@
+import { notFound } from "next/navigation";
+import Link from "next/link";
+import { ActionButton, CommandForm } from "@/ui/client";
+import { dateTime, money } from "@/ui/format";
+import { Card, Grid, KV, Note, Page, Sim, Status, Table } from "@/ui/kit";
+import { lotTimeline } from "@/domain/queries";
+import { computeFees } from "@/domain/fees";
+import { store } from "@/server/market";
+import { requireUser } from "@/server/session";
+
+export default async function LotPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const s = store();
+  const lot = s.get("lots", id);
+  if (!lot) notFound();
+  const user = await requireUser();
+  const me = s.get("participants", user.participantId)!;
+  const name = (pid?: string) => (pid ? s.get("participants", pid)?.name ?? pid : "—");
+  const cat = s.get("categories", lot.categoryId)!;
+  const inv = s.list("inventory").find((i) => i.lotId === id && !i.parentId);
+  const wh = s.get("warehouses", lot.warehouseId)!;
+  const receipts = s.list("receipts").filter((r) => r.lotId === id);
+  const certs = s.list("certifications").filter((c) => c.lotId === id);
+  const listing = s.list("listings").filter((l) => l.lotId === id).sort((a, b) => b.ref.localeCompare(a.ref))[0];
+  const contract = listing && s.get("contracts", listing.contractSpecId)!;
+  const session = listing && s.list("sessions").find((x) => x.contractId === listing.contractId && x.status !== "closed");
+  const orders = listing ? s.list("orders").filter((o) => o.listingId === listing.id) : [];
+  const book = orders.filter((o) => o.side === "buy" && ["open", "partially_filled"].includes(o.status)).sort((a, b) => b.price - a.price || a.seq - b.seq);
+  const myOrders = orders.filter((o) => o.side === "buy" && (o.participantId === me.id || o.brokerId === me.id)).sort((a, b) => b.seq - a.seq);
+  const trades = s.list("trades").filter((t) => t.lotId === id);
+  const timeline = lotTimeline(s, id);
+  const cfg = s.getConfig();
+  const clients = user.role === "broker" ? s.list("brokerClients").filter((b) => b.brokerId === me.id) : [];
+  const canBid = listing?.status === "published" && ["buyer", "broker"].includes(user.role);
+  const hint = listing ? computeFees(listing.reservePrice, Math.min(10, listing.remainingBags), cfg.fees, user.role === "broker") : undefined;
+
+  return (
+    <Page title={`Lot ${lot.id}`} subtitle={`${name(lot.depositorId)} · ${lot.region} · ${lot.factory}`} actions={<Link href={`/lots/${id}/trace`} className="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm">Traceability</Link>}>
+      <Grid cols={3}>
+        <Card title="Quality">
+          <KV items={[["Commodity", `Coffee · ${cat.name}`], ["Grade", `${lot.grade} (${cat.grades.find((g) => g.code === lot.grade)?.description})`], ["Cup score", lot.cupScore ?? "—"], ["Tasting notes", lot.tastingNotes ?? "—"], ["Bags (50 kg)", inv?.bags ?? lot.bags], ["Net weight", inv ? `${inv.netKg.toLocaleString()} kg` : "—"], ["Moisture", inv ? `${inv.moisturePct}%` : "—"]]} />
+        </Card>
+        <Card title="Warehouse and receipt" sim="Central warehouse receipt registry">
+          <KV items={[["Warehouse", `${wh.name} (${wh.licenseStatus})`], ["Location", inv?.location ?? "—"], ["Inventory state", inv ? <Status key="s" s={inv.state} /> : "Not yet received"], ...receipts.map((r) => [r.ref, <span key={r.id}>{name(r.holderId)} · {r.bags} bags · <Status s={r.status} /></span>] as [string, React.ReactNode])]} />
+        </Card>
+        <Card title="Certification">
+          {certs.length === 0 ? <p className="text-sm text-stone-500">None recorded.</p> : (
+            <ul className="space-y-2 text-sm">
+              {certs.map((c) => (
+                <li key={c.id}>
+                  <div className="flex items-center gap-2"><b>{s.get("schemes", c.schemeId)!.name}</b> <Status s={c.status} /></div>
+                  <div className="text-xs text-stone-500">{c.expiresAt ? `valid until ${dateTime(c.expiresAt)}` : ""} {c.evidence.map((e) => <a key={e.ref} href={`/evidence?ref=${encodeURIComponent(e.ref)}&name=${encodeURIComponent(e.name)}`} className="ml-1 text-emerald-800 underline">{e.name}</a>)}</div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </Grid>
+
+      {listing && contract && (
+        <Card title={<>Listing {listing.ref} <span className="font-normal text-stone-500">· {contract.contractId} v{contract.version} · {contract.matchingMode === "call" ? "call auction" : "continuous"}</span></>} actions={<Status s={listing.status} />}>
+          <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
+            <div className="space-y-3">
+              <KV items={[["Reserve", `${money(listing.reservePrice)} per bag`], ["Bags remaining", `${listing.remainingBags} of ${listing.bags}`], ["Session", session ? <span key="s">{session.name} <Status s={session.status} /></span> : "No session open"], ["Delivery", contract.deliveryCenters.join("; ")], ["Settlement", `DvP, T+${contract.settlementDays} working days`], ["Valid until", dateTime(listing.validUntil)]]} />
+              {contract.matchingMode === "call" && <Note>Bids are collected during the session. At close, the highest bids fill first and everyone pays one clearing price: the lowest accepted bid. Bidder names are hidden.</Note>}
+            </div>
+            <div>
+              <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-stone-500">Order book (bids)</div>
+              <Table
+                empty="No bids yet."
+                head={["Price (US$/bag)", "Bags", "Time", "Bidder"]}
+                rows={book.map((o) => [money(o.price), o.bags - o.filledBags, dateTime(o.placedAt), o.participantId === me.id || o.brokerId === me.id ? <b key="m">You{o.brokerId ? ` (for ${name(o.participantId)})` : ""}</b> : <span key="h" className="text-stone-400">Hidden</span>])}
+              />
+            </div>
+          </div>
+          {canBid && (
+            <div className="mt-4 rounded-md bg-stone-50 p-3">
+              <div className="mb-2 text-sm font-semibold">{user.role === "broker" ? "Place a bid for a client" : "Place a bid"}</div>
+              {user.role === "broker" && clients.filter((c) => !c.riskDisclosureAckAt).map((c) => (
+                <div key={c.id} className="mb-2 flex items-center gap-3 text-sm">
+                  <span>{name(c.clientId)} has not acknowledged the risk disclosure.</span>
+                  <ActionButton cmd="broker.acknowledge" args={{ brokerId: me.id, clientId: c.clientId }} label="Record risk disclosure acknowledgment" success="Risk disclosure acknowledged." testId={`ack-${c.clientId}`} />
+                </div>
+              ))}
+              <CommandForm
+                cmd="order.place"
+                inline
+                testId="bid"
+                base={{ listingId: listing.id }}
+                submit="Submit bid"
+                success="Bid accepted. Pre-trade checks passed and funds are held."
+                fields={[
+                  ...(user.role === "broker" ? [{ name: "clientId", label: "Client", type: "select" as const, options: clients.map((c) => ({ value: c.clientId, label: name(c.clientId) })) }] : []),
+                  { name: "price", label: "Price US$/bag", type: "number", defaultValue: "", width: "130px", required: true, step: "any" },
+                  { name: "bags", label: "Bags", type: "number", defaultValue: listing.remainingBags, width: "90px" },
+                ]}
+              />
+              {hint && <p className="mt-2 text-xs text-stone-500">Buyer fees from configuration: {hint.lines.filter((l) => l.payer === "buyer").map((l) => `${l.label} ${+(l.rate * 100).toFixed(3)}%${l.toConfirm ? " (rate to confirm)" : ""}`).join(", ")}. Funds are checked at the settlement bank <Sim />.</p>}
+            </div>
+          )}
+          {myOrders.length > 0 && (
+            <div className="mt-4">
+              <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-stone-500">Your orders on this listing</div>
+              <Table
+                head={["Order", "For", "Price", "Bags", "Filled", "Status", ""]}
+                rows={myOrders.map((o) => [o.ref, name(o.participantId), money(o.price), o.bags, o.filledBags, <span key="s" className="flex flex-col gap-0.5"><Status s={o.status} />{o.rejectReason && <span className="text-xs text-rose-800">{o.rejectReason}</span>}</span>, ["open", "partially_filled"].includes(o.status) ? <ActionButton key="c" cmd="order.cancel" args={{ id: o.id }} label="Cancel" success="Order cancelled." /> : null])}
+              />
+            </div>
+          )}
+        </Card>
+      )}
+
+      {trades.length > 0 && (
+        <Card title="Trades">
+          <Table
+            head={["Trade", "Buyer", "Bags", "Price", "Value", "Settlement", ""]}
+            rows={trades.map((t) => [t.ref, name(t.buyerId), t.bags, money(t.price), money(t.value), <Status key="s" s={s.list("settlements").find((x) => x.tradeId === t.id)?.status} />, <Link key="n" href={`/trades/${t.id}`} className="text-xs text-emerald-800 underline">Contract note</Link>])}
+          />
+        </Card>
+      )}
+
+      <Card title="Recent history" actions={<Link href={`/lots/${id}/trace`} className="text-sm text-emerald-800 underline">Full traceability</Link>}>
+        <Table head={["When", "Step", "By"]} rows={timeline.slice(-6).reverse().map((t) => [dateTime(t.at), t.label, `${t.actor} (${t.role})`])} />
+      </Card>
+    </Page>
+  );
+}

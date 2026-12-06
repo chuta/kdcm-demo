@@ -1,0 +1,137 @@
+# KDCM concept demonstrator
+
+Kenya Digital Commodity Market (working name). A demonstration build that
+follows one certified coffee lot, **KD-0412** (40 bags of AA from Nyeri
+Highlands Coffee Cooperative), through every role from warehouse intake to
+settlement.
+
+**Illustrative data only.** All organizations, people and figures are
+invented. Elements marked "Simulated" stand in for external systems
+(warehouse receipt registry, certification bodies, settlement bank, identity
+checks, regulator). This codebase is a demonstrator: the real product will not
+inherit it.
+
+- What was built and why: [`DECISIONS.md`](DECISIONS.md)
+- The original brief: [`docs/PRD-v1.0.md`](docs/PRD-v1.0.md)
+
+## Run it on a laptop (offline)
+
+You need **Node.js 20 or later**. Use the internet once, to install:
+
+```bash
+git clone https://github.com/chuta/kdcm-demo.git
+```
+
+```bash
+cd kdcm-demo
+```
+
+```bash
+npm install
+```
+
+```bash
+npm run demo
+```
+
+`npm run demo` builds the app and starts it. Then open
+**http://localhost:3000**. From here on no network is needed: the app loads
+nothing from the internet.
+
+On later runs, if nothing has changed, `npm start` skips the build.
+
+### Before every rehearsal and before the meeting
+
+Click **Reset demo** (top right). It puts everything back to the starting
+state in well under a second: the demo clock reads **Tue Dec 8, 2026 09:00
+EAT**, KD-0412 is waiting at the warehouse, and Sale 49 is open.
+
+### Switching roles
+
+There is no login. Choose a demo user from the picker in the top bar; their
+workspace opens.
+
+| Role | Demo user |
+|---|---|
+| Producer / cooperative | Grace W., Nyeri Highlands Coffee Cooperative |
+| Warehouse operator | Samuel O., Karibu Warehousing and Dry Mill |
+| Certification officer | Joyce M., Kenya Coffee Quality Services |
+| Buyer | Daniel K., East Africa Specialty Buyers Ltd |
+| Broker | Brian T., Rift Valley Commodity Brokers (bids for Mombasa Green Coffee Traders) |
+| Settlement bank | Esther W., Highlands Settlement Bank |
+| Exchange administrator | KDCM operations desk |
+| Compliance officer | KDCM compliance |
+
+Any page can be opened by anyone (a read-only view with a note). Every action
+is checked on the server, so an action outside the user's role is refused, as
+it would be in the real system.
+
+## If the live demo fails
+
+Play the backup recording:
+[`e2e/recordings/kdcm-run-of-show.mp4`](e2e/recordings/kdcm-run-of-show.mp4)
+(about 2.5 minutes, no sound). It is the whole run of show, recorded by the
+browser test below.
+
+## Checks
+
+```bash
+npm test
+```
+
+56 unit tests: every rule, state machine, the fee and matching engines, and
+the hero lot with exact numbers (the cooperative is paid KES 1,723,241.34).
+
+```bash
+npm run typecheck
+```
+
+### Browser test of the whole run of show
+
+The browser test needs Playwright with Chromium, which is not installed by
+`npm install` (it is a large download):
+
+```bash
+npm install --no-save playwright && npx playwright install chromium
+```
+
+Start the app in one terminal with the simulated delay turned off:
+
+```bash
+KDCM_ADAPTER_DELAY_MS=0 npm start
+```
+
+Then, in another terminal:
+
+```bash
+npm run e2e
+```
+
+It resets the demo and plays every step through the real screens, then prints
+`PASS: hero-lot run of show`. To remake the backup recording, start the app
+with the normal delay (`npm start`), then run `npm run e2e:record`. The video
+is written to `e2e/recordings/`.
+
+## Settings
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `KDCM_ADAPTER_DELAY_MS` | `600` | How long each simulated external system takes to answer |
+
+Certification schemes, contract specifications and sandbox caps can be changed
+in the app, under the **Exchange admin** tabs. Fees, the levy rate and Kenyan
+public holidays are configuration in `seed/base.ts`: edit it, run
+`npm run seed`, then reset the demo.
+
+## Where things are
+
+| Folder | What it holds |
+|---|---|
+| `src/domain` | The business rules: state machines, matching, fees, pre-trade checks, settlement. No I/O |
+| `src/adapters` | Interfaces for the external systems, and the simulated versions |
+| `src/server` | SQLite storage (the audit log is append-only), sessions, the command endpoint |
+| `src/app`, `src/ui` | The screens |
+| `seed` | Starting data. `npm run seed` rebuilds `seed/seed.json` by replaying four weekly sales through the real rules |
+| `tests`, `e2e` | Unit tests and the browser run of show |
+
+Concept demonstrator by UTribe.

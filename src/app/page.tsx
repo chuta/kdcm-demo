@@ -1,0 +1,70 @@
+import Link from "next/link";
+import { store } from "@/server/market";
+import { Card, Note, Page, Status } from "@/ui/kit";
+
+// The presenter's map of the demo: one lot, every role (PRD "Demo story").
+export default async function Home() {
+  const s = store();
+  const lot = "KD-0412";
+  const nyeri = s.get("participants", "org-nyeri")!;
+  const inv = s.list("inventory").find((i) => i.lotId === lot && !i.parentId);
+  const certs = s.list("certifications").filter((c) => c.lotId === lot);
+  const receipt = s.list("receipts").find((r) => r.lotId === lot && !r.parentReceiptId);
+  const listing = s.list("listings").filter((l) => l.lotId === lot).at(-1);
+  const contractV2 = s.list("contracts").find((c) => c.contractId === "KDCM-COF-ARA-SPOT" && c.version > 1 && c.status === "approved");
+  const trade = s.list("trades").find((t) => t.lotId === lot);
+  const settlement = trade && s.list("settlements").find((x) => x.tradeId === trade.id);
+  const alerts = s.list("alerts").filter((a) => a.status === "open").length;
+
+  const steps: { n: number; role: string; href: string; title: string; detail: string; done: boolean; state?: string }[] = [
+    { n: 1, role: "Exchange admin", href: "/admin", title: "Approve the cooperative", detail: "Approve Nyeri Highlands; reject Sunrise Agro with a reason. Show coffee configured as data.", done: nyeri.status === "approved", state: nyeri.status },
+    { n: 2, role: "Warehouse", href: "/warehouse", title: "Receive KD-0412", detail: "40 bags of AA: weight, moisture, location. Send it for certification.", done: !!inv && inv.state !== "received", state: inv?.state },
+    { n: 3, role: "Certification", href: "/certification", title: "Certify the lot", detail: "KDCM quality inspection and Rainforest Alliance. Then add a new scheme live, with no code.", done: certs.some((c) => c.schemeId === "sch-kdcm-quality" && c.status === "approved"), state: certs.find((c) => c.schemeId === "sch-kdcm-quality")?.status },
+    { n: 4, role: "Warehouse", href: "/warehouse", title: "Issue the warehouse receipt", detail: "Through the central registry (simulated).", done: !!receipt, state: receipt?.status },
+    { n: 5, role: "Exchange admin", href: "/admin/contracts", title: "Show and version the contract", detail: "Edit the Arabica contract: v2 is created, submitted and approved (simulated CMA). Old listings keep v1.", done: !!contractV2, state: contractV2 ? `v${contractV2.version} approved` : undefined },
+    { n: 6, role: "Cooperative", href: "/cooperative", title: "List KD-0412 at US$320", detail: "The admin publishes it in one click.", done: !!listing && listing.status !== "pending_approval" && listing.status !== "draft", state: listing?.status },
+    { n: 7, role: "Broker and buyers", href: `/lots/${lot}`, title: "Bid in Sale 49", detail: "Broker acknowledges Mombasa Green's risk disclosure and bids; one refused bid; East Africa Specialty bids. Admin closes the sale.", done: !!trade, state: trade ? `${trade.ref} @ US$${trade.price}` : undefined },
+    { n: 8, role: "Bank and warehouse", href: "/bank", title: "Settle: delivery versus payment", detail: "Bank confirms payment, warehouse confirms release, cooperative sees its KES payout.", done: settlement?.status === "settled", state: settlement?.status },
+    { n: 9, role: "Compliance", href: "/compliance", title: "Surveillance and limits", detail: "Review the self-trade alert; set a limit and show a refused order; halt and resume.", done: false, state: `${alerts} open alert(s)` },
+    { n: 10, role: "Public", href: "/market", title: "Market data and traceability", detail: "The trade in public prices; KD-0412's full trace.", done: false },
+    { n: 11, role: "Exchange admin", href: "/admin/sandbox", title: "Sandbox controls", detail: "Caps, kill switch and the demo clock.", done: false },
+  ];
+
+  return (
+    <Page title="One lot, every participant" subtitle="Nyeri Highlands Coffee Cooperative sells certified lot KD-0412 (40 bags of AA) to East Africa Specialty Buyers Ltd.">
+      <Note>
+        Pick a demo user in the top bar to act as that participant. Every action is checked on the server against the user&apos;s role and status, so a blocked action
+        really is blocked. Use <b>Reset demo</b> between rehearsals.
+      </Note>
+      <Card title="The hero-lot journey">
+        <ol className="divide-y divide-stone-100">
+          {steps.map((st) => (
+            <li key={st.n} className="flex items-start gap-4 py-2.5">
+              <span className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${st.done ? "bg-emerald-700 text-white" : "bg-stone-200 text-stone-700"}`}>{st.done ? "✓" : st.n}</span>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Link href={st.href} className="font-semibold text-emerald-900 hover:underline">{st.title}</Link>
+                  <span className="text-xs text-stone-500">{st.role}</span>
+                  {st.state && <Status s={st.state} />}
+                </div>
+                <p className="text-sm text-stone-600">{st.detail}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </Card>
+      <Card title="What is real and what is simulated">
+        <div className="grid gap-4 text-sm md:grid-cols-2">
+          <div>
+            <h3 className="font-semibold">Real logic, running on the server</h3>
+            <p className="text-stone-600">Participant approval, certification rules, inventory states, single-use receipts, contract versioning, listing eligibility, call-auction and continuous matching, pre-trade checks, limits, fees, the settlement state machine and the append-only audit log.</p>
+          </div>
+          <div>
+            <h3 className="font-semibold">Simulated, marked with a badge</h3>
+            <p className="text-stone-600">The central warehouse receipt registry, certification bodies and labs, the settlement bank, identity checks, and CMA approval and reporting. Each sits behind an interface a real integration would replace.</p>
+          </div>
+        </div>
+      </Card>
+    </Page>
+  );
+}
