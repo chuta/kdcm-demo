@@ -43,7 +43,12 @@ const click = (id) => page.getByTestId(id).click();
 const expectText = async (text) => page.getByText(text, { exact: false }).first().waitFor({ timeout: 10000 });
 
 try {
-  await page.goto(BASE, { waitUntil: "networkidle" });
+  await page.goto(BASE + "/", { waitUntil: "networkidle" });
+  await page.getByTestId("demo-banner").waitFor();
+  await shot("landing");
+  await click("access-kdcm");
+  await page.waitForURL("**/start");
+  log("landing page leads into the demo");
   const r = await page.evaluate(() => fetch("/api/command", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "demo.reset" }) }).then((x) => x.json()));
   if (!r.ok || r.result.ms > 5000) throw new Error("Reset failed or slower than 5 s");
   log(`reset in ${r.result.ms} ms`);

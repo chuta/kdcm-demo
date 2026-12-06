@@ -1,6 +1,6 @@
 # KDCM concept demonstrator
 
-Kenya Digital Commodity Market (working name). A demonstration build that
+Kenya Digital Commodity Exchange Market (working name). A demonstration build that
 follows one certified coffee lot, **KD-0412** (40 bags of AA from Nyeri
 Highlands Coffee Cooperative), through every role from warehouse intake to
 settlement.
@@ -35,7 +35,8 @@ npm run demo
 ```
 
 `npm run demo` builds the app and starts it. Then open
-**http://localhost:3000**. From here on no network is needed: the app loads
+**http://localhost:3000**: the landing page. **Access KDCM** opens the demo
+itself, starting with the presenter's map of the journey (`/start`). From here on no network is needed: the app loads
 nothing from the internet.
 
 On later runs, if nothing has changed, `npm start` skips the build.
@@ -111,6 +112,10 @@ It resets the demo and plays every step through the real screens, then prints
 `PASS: hero-lot run of show`. To remake the backup recording, start the app
 with the normal delay (`npm start`), then run `npm run e2e:record`. The video
 is written to `e2e/recordings/`.
+
+The product images on the landing page (`public/landing/`) are screenshots of
+the app. To remake them after a screen changes, run `npm run e2e` (so KD-0412
+is traded and settled), then `node e2e/landing-shots.mjs`.
 
 ## Settings
 

@@ -479,3 +479,15 @@ moment. `KDCM_ADAPTER_DELAY_MS=0` turns it off for tests.
 run of show, about 2.5 minutes, with no sound. It is made by
 `npm run e2e:record` against a running server, so it can be remade after
 any change.
+
+### D38 Landing page
+- `/` is now a public landing page. "Access KDCM" opens the demo at `/start`,
+  the presenter's journey map that used to be the home page.
+- Its figures (bags, value, average AA price, participants, sales held) are
+  read live from the demo market. Its images are screenshots of the app
+  (`public/landing/`, remade by `e2e/landing-shots.mjs`), and the backdrop is
+  drawn in SVG, so it needs no photos and works offline.
+- It keeps the demo banner and the "Concept demonstrator by UTribe" footer
+  line, and has no other UTribe branding.
+- The name shown is "Kenya Digital Commodity Exchange Market", as asked; the
+  app's top bar now uses the same name.

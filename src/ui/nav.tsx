@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { ROLE_HOME } from "./client";
 
 const LINKS: [string, string, string?][] = [
+  ["/start", "Demo journey"],
   ["/admin", "Exchange admin", "admin"],
   ["/warehouse", "Warehouse", "warehouse"],
   ["/certification", "Certification", "certifier"],
