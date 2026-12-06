@@ -1,16 +1,47 @@
 import { dateTime, money } from "@/ui/format";
 import { Card, LotLink, Page, Stat, Status, Table } from "@/ui/kit";
 import { marketData } from "@/domain/queries";
+import { marketBoard, marketStatus, TRADING_HOURS } from "@/domain/board";
+import { Change, Sparkline, StatusPill } from "@/ui/board";
+import { formatDate } from "@/domain/clock";
 import { store } from "@/server/market";
 
 // M10: public market data. Computed from trades, never hard-coded.
 export default async function Market() {
   const s = store();
   const m = marketData(s);
+  const board = marketBoard(s);
+  const status = marketStatus(s);
   const max = Math.max(1, ...m.weekly.map((w) => w.bags));
   const W = 560, H = 180, pad = 28, bw = Math.min(64, (W - pad * 2) / Math.max(1, m.weekly.length) - 2);
   return (
-    <Page title="Public market data" subtitle="Prices in US$ per 50 kg bag. Open to anyone. Test environment: illustrative data.">
+    <Page title="Public market data" subtitle="Prices in US$ per 50 kg bag. Open to anyone. Test environment: illustrative data." actions={<StatusPill status={status} />}>
+      <Card
+        title="Market board"
+        actions={<span className="text-xs text-stone-500">{status.detail} · {TRADING_HOURS}</span>}
+      >
+        <div data-testid="market-board">
+          <Table
+            head={["Symbol", "Commodity", "Grade", "Delivery centre", "Last (US$/bag)", "Change", "Trend", "Last trade", "Today's limits", "Open listings"]}
+            rows={board.map((r) => [
+              <b key="s" className="whitespace-nowrap font-mono text-[13px]" data-testid={`symbol-${r.symbol}`}>{r.symbol}</b>,
+              `Coffee · ${r.category}`,
+              r.grade,
+              `${r.centre} (${r.centreCode})`,
+              r.last !== undefined ? <b key="l" className="num">{money(r.last)}</b> : "—",
+              <Change key="c" row={r} />,
+              <Sparkline key="t" values={r.recent} label={`${r.symbol}: last ${r.recent.length} prices ${r.recent.join(", ")}`} />,
+              r.lastTradeAt ? formatDate(r.lastTradeAt) : "—",
+              r.band ? `${money(r.band.lower)} – ${money(r.band.upper)}` : "No reference yet",
+              r.openListings || "—",
+            ])}
+          />
+        </div>
+        <p className="mt-2 text-xs text-stone-500">
+          Symbols read category, grade and delivery centre: ARA-AA-NBO is Arabica AA delivered at Nairobi. Change is against the symbol&apos;s previous trade.
+          Today&apos;s limits come from the contract (±10% in v1) around the grade&apos;s last price before today; bids outside them are refused.
+        </p>
+      </Card>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat label="Trades" value={m.recent.length ? m.grades.reduce((a, g) => a + g.trades, 0) : 0} />
         <Stat label="Volume" value={`${m.totalBags.toLocaleString()} bags`} hint={`${(m.totalBags * 50 / 1000).toLocaleString()} tonnes`} />

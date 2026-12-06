@@ -40,6 +40,7 @@ export default async function Contracts() {
                     ["Quantity per listing", `${current.minBags} to ${current.maxBags} bags`],
                     ["Lot size and unit", current.lotUnit],
                     ["Price", `${current.priceUnit}, minimum step ${money(current.priceStep)}`],
+                    ["Daily price limits", current.priceLimitPct ? `±${+(current.priceLimitPct * 100).toFixed(2)}% of the grade's last price before today` : "None"],
                     ["Delivery centers", current.deliveryCenters.join("; ")],
                     ["Delivery", `${current.deliveryTerms}; within ${current.deliveryPeriodDays} days`],
                     ["Settlement", `Delivery versus payment, T+${current.settlementDays} working days`],

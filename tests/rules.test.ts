@@ -11,6 +11,8 @@ import * as trading from "../src/domain/commands/trading";
 import * as wh from "../src/domain/commands/warehouse";
 import { computeFees } from "../src/domain/fees";
 import { marketData, reconcile } from "../src/domain/queries";
+import { memberRegister, publicNotices } from "../src/domain/register";
+import { marketBoard, marketStatus } from "../src/domain/board";
 import { fresh, IDS, prepareHero, USERS } from "./helpers";
 
 const ARA = "KDCM-COF-ARA-SPOT";
@@ -164,8 +166,10 @@ describe("Rule 6: pre-trade checks", () => {
   });
   it("counts funds already held by open bids", () => {
     const f = fresh();
-    trading.placeOrder(f.as(USERS.amina), { listingId: f.listing("KD-0413").id, price: 400, bags: 60 }); // ~US$24,146 held
-    const r = trading.placeOrder(f.as(USERS.amina), { listingId: f.listing("KD-0418").id, price: 900, bags: 18 });
+    const acc = f.store.list("accounts").find((a) => a.participantId === IDS.mombasa)!;
+    f.store.put("accounts", { ...acc, balance: 25000 });
+    expect(trading.placeOrder(f.as(USERS.amina), { listingId: f.listing("KD-0413").id, price: 335, bags: 60 }).ok).toBe(true); // ~US$20,160 held
+    const r = trading.placeOrder(f.as(USERS.amina), { listingId: f.listing("KD-0418").id, price: 340, bags: 18 });
     expect(r.ok).toBe(false);
     expect(r.ok === false && r.reason).toMatch(/^Insufficient funds/);
   });
@@ -220,6 +224,29 @@ describe("Rule 8: price is a multiple of the contract's step", () => {
   });
 });
 
+describe("Daily price limits (D41): bids stay within ±10% of the grade's last price before today", () => {
+  it("computes the band from the last AA trade before today, rounded inward to the step", () => {
+    const f = fresh();
+    const band = trading.priceBand(f.sys(), f.store.get("contracts", `${ARA}-v1`)!, "AA")!;
+    expect(band).toMatchObject({ reference: 338, lower: 305, upper: 371 });
+  });
+  it("refuses a bid above the band with the reason and code, and accepts one inside it", () => {
+    const f = fresh();
+    const { listing } = prepareHero(f, { publish: true });
+    const r = trading.placeOrder(f.as(USERS.daniel), { listingId: listing!.id, price: 400, bags: 40 });
+    expect(r).toMatchObject({ ok: false, order: { status: "rejected", rejectCode: "price_limit" } });
+    expect(!r.ok && r.reason).toBe("US$400 is outside today's price limits of US$305 to US$371 (±10% of US$338, the last AA price before today).");
+    expect(trading.placeOrder(f.as(USERS.daniel), { listingId: listing!.id, price: 371, bags: 40 }).ok).toBe(true);
+  });
+  it("can be changed only through a new contract version", () => {
+    const f = fresh();
+    expect(() => contracts.editContract(f.as(USERS.ops), ARA, { priceLimitPct: 0.8 })).toThrow("between 0% (no limit) and 50%");
+    const v2 = contracts.editContract(f.as(USERS.ops), ARA, { priceLimitPct: 0 });
+    expect(v2).toMatchObject({ version: 2, priceLimitPct: 0 });
+    expect(trading.priceBand(f.sys(), v2, "AA")).toBeUndefined();
+  });
+});
+
 describe("Rule 9: settlement needs payment and release within T+5 working days", () => {
   function heroTrade() {
     const f = fresh();
@@ -248,6 +275,24 @@ describe("Rule 9: settlement needs payment and release within T+5 working days",
     expect(receipt).toMatchObject({ status: "issued", holderId: IDS.nyeri });
     expect(f.store.list("alerts").some((a) => a.rule === "settlement_failed")).toBe(true);
     expect(() => st.confirmRelease(f.as(USERS.samuel), trade.id, "REL-late")).toThrow(/is failed/);
+  });
+  it("declares an unpaid buyer in default on the day after the prompt date (D43)", () => {
+    const f = fresh();
+    const tana = () => f.store.get("participants", IDS.tana)!;
+    const trade = f.store.list("trades").find((t) => t.buyerId === IDS.tana)!;
+    expect(tana().status).toBe("approved");
+    comp.advanceClock(f.as(USERS.ops)); // Wed Dec 9: Sale 48's prompt date (Tue Dec 8) has passed
+    expect(f.store.list("settlements").find((s) => s.tradeId === trade.id)!.status).toBe("failed");
+    expect(tana()).toMatchObject({ status: "suspended", statusReason: `Declared in default: did not pay for ${trade.ref} by the prompt date, Dec 8, 2026` });
+    expect(f.store.listAudit().some((e) => e.action === "participant.defaulted" && e.entityId === IDS.tana)).toBe(true);
+    expect(f.store.get("inventory", trade.inventoryId)!.state).toBe("available");
+    expect(() => trading.placeOrder(f.as(USERS.hassan), { listingId: f.listing("KD-0413").id, price: 300, bags: 10 })).toThrow(/is suspended and can only view/);
+  });
+  it("does not declare a buyer in default when it paid and delivery failed", () => {
+    const { f, trade } = heroTrade();
+    st.confirmPayment(f.as(USERS.esther), trade.id, "HSB-1");
+    for (let i = 0; i < 6; i++) comp.advanceClock(f.as(USERS.ops));
+    expect(f.store.get("participants", IDS.easb)!.status).toBe("approved");
   });
   it("is still open on the deadline day", () => {
     const { f, trade } = heroTrade();
@@ -388,7 +433,7 @@ describe("Module acceptance checks", () => {
     const f = fresh();
     const m = marketData(f.store);
     expect(m.totalBags).toBe(f.store.list("trades").reduce((s, t) => s + t.bags, 0));
-    expect(m.grades.reduce((s, g) => s + g.trades, 0)).toBe(20);
+    expect(m.grades.reduce((s, g) => s + g.trades, 0)).toBe(21);
   });
   it("M8: reconciliation matches the ledger and lists an unmatched bank line", () => {
     const f = fresh();
@@ -397,5 +442,28 @@ describe("Module acceptance checks", () => {
     expect(ok.exceptions).toEqual([]);
     const bad = reconcile(f.store, [...lines, { accountId: "acc-easb", amount: 500, ref: "UNKNOWN-1", at: "" }], "2026-12-08");
     expect(bad.exceptions).toMatchObject([{ kind: "unmatched_bank_line", ref: "UNKNOWN-1" }]);
+  });
+});
+
+describe("Market board, notices and register (D42, D43)", () => {
+  it("gives every grade a symbol, with last price and change", () => {
+    const f = fresh();
+    const aa = marketBoard(f.store).find((r) => r.symbol === "ARA-AA-NBO")!;
+    expect(aa).toMatchObject({ last: 338, previous: 339, change: -1, band: { lower: 305, upper: 371 } });
+    expect(marketStatus(f.store)).toMatchObject({ state: "open", label: "OPEN" });
+    trading.setKillSwitch(f.as(USERS.ops), true);
+    expect(marketStatus(f.store)).toMatchObject({ state: "halted", killSwitch: true });
+  });
+  it("lists members with stable IDs and publishes a default notice", () => {
+    const f = fresh();
+    const reg = memberRegister(f.store);
+    expect(reg.find((m) => m.participantId === IDS.nyeri)).toMatchObject({ memberId: "KDCM-PM-001", status: "under_review" });
+    expect(reg.some((m) => m.participantId === IDS.admin)).toBe(false);
+    const tana = reg.find((m) => m.participantId === IDS.tana)!.memberId;
+    comp.advanceClock(f.as(USERS.ops));
+    const n = publicNotices(f.store)[0];
+    expect(n).toMatchObject({ kind: "default", subject: IDS.tana });
+    expect(n.body).toContain(tana);
+    expect(memberRegister(f.store).find((m) => m.participantId === IDS.tana)).toMatchObject({ status: "suspended" });
   });
 });

@@ -5,6 +5,8 @@ import { dateTime, money } from "@/ui/format";
 import { Card, Grid, KV, Note, Page, Sim, Status, Table } from "@/ui/kit";
 import { lotTimeline } from "@/domain/queries";
 import { computeFees } from "@/domain/fees";
+import { Ctx } from "@/domain/context";
+import { priceBand } from "@/domain/commands/trading";
 import { store } from "@/server/market";
 import { requireUser } from "@/server/session";
 
@@ -32,6 +34,7 @@ export default async function LotPage({ params }: { params: Promise<{ id: string
   const cfg = s.getConfig();
   const clients = user.role === "broker" ? s.list("brokerClients").filter((b) => b.brokerId === me.id) : [];
   const canBid = listing?.status === "published" && ["buyer", "broker"].includes(user.role);
+  const band = contract ? priceBand(Ctx.system(s), contract, lot.grade) : undefined;
   const hint = listing ? computeFees(listing.reservePrice, Math.min(10, listing.remainingBags), cfg.fees, user.role === "broker") : undefined;
 
   return (
@@ -61,7 +64,7 @@ export default async function LotPage({ params }: { params: Promise<{ id: string
         <Card title={<>Listing {listing.ref} <span className="font-normal text-stone-500">· {contract.contractId} v{contract.version} · {contract.matchingMode === "call" ? "call auction" : "continuous"}</span></>} actions={<Status s={listing.status} />}>
           <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
             <div className="space-y-3">
-              <KV items={[["Reserve", `${money(listing.reservePrice)} per bag`], ["Bags remaining", `${listing.remainingBags} of ${listing.bags}`], ["Session", session ? <span key="s">{session.name} <Status s={session.status} /></span> : "No session open"], ["Delivery", contract.deliveryCenters.join("; ")], ["Settlement", `DvP, T+${contract.settlementDays} working days`], ["Valid until", dateTime(listing.validUntil)]]} />
+              <KV items={[["Reserve", `${money(listing.reservePrice)} per bag`], ["Bags remaining", `${listing.remainingBags} of ${listing.bags}`], ["Today's price limits", band ? <span key="b" data-testid="price-band">{money(band.lower)} to {money(band.upper)} <span className="text-stone-500">(±{Math.round(contract.priceLimitPct * 100)}% of {money(band.reference)}, last {band.grade} price)</span></span> : "None"], ["Session", session ? <span key="s">{session.name} <Status s={session.status} /></span> : "No session open"], ["Delivery", contract.deliveryCenters.join("; ")], ["Settlement", `DvP, T+${contract.settlementDays} working days`], ["Valid until", dateTime(listing.validUntil)]]} />
               {contract.matchingMode === "call" && <Note>Bids are collected during the session. At close, the highest bids fill first and everyone pays one clearing price: the lowest accepted bid. Bidder names are hidden.</Note>}
             </div>
             <div>

@@ -24,6 +24,11 @@ What KDCM lacks is that *exchange feel*, and a screen that proves each
 regulation is enforced. The three builds recommended for Dec 7 close exactly
 that gap.
 
+**Update, Dec 6:** A to E are built (DECISIONS D41 to D44): the regulations
+map, the market board with symbols, status and ticker, daily price limits,
+buyer default, public notices and the members register. F (AML/CFT
+monitoring) is next.
+
 ---
 
 ## 1. What GCX has

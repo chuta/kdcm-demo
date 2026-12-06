@@ -15,6 +15,7 @@ export default async function Home() {
   const trade = s.list("trades").find((t) => t.lotId === lot);
   const settlement = trade && s.list("settlements").find((x) => x.tradeId === trade.id);
   const alerts = s.list("alerts").filter((a) => a.status === "open").length;
+  const tana = s.get("participants", "org-tana");
 
   const steps: { n: number; role: string; href: string; title: string; detail: string; done: boolean; state?: string }[] = [
     { n: 1, role: "Exchange admin", href: "/admin", title: "Approve the cooperative", detail: "Approve Nyeri Highlands; reject Sunrise Agro with a reason. Show coffee configured as data.", done: nyeri.status === "approved", state: nyeri.status },
@@ -23,11 +24,13 @@ export default async function Home() {
     { n: 4, role: "Warehouse", href: "/warehouse", title: "Issue the warehouse receipt", detail: "Through the central registry (simulated).", done: !!receipt, state: receipt?.status },
     { n: 5, role: "Exchange admin", href: "/admin/contracts", title: "Show and version the contract", detail: "Edit the Arabica contract: v2 is created, submitted and approved (simulated CMA). Old listings keep v1.", done: !!contractV2, state: contractV2 ? `v${contractV2.version} approved` : undefined },
     { n: 6, role: "Cooperative", href: "/cooperative", title: "List KD-0412 at US$320", detail: "The admin publishes it in one click.", done: !!listing && listing.status !== "pending_approval" && listing.status !== "draft", state: listing?.status },
-    { n: 7, role: "Broker and buyers", href: `/lots/${lot}`, title: "Bid in Sale 49", detail: "Broker acknowledges Mombasa Green's risk disclosure and bids; one refused bid; East Africa Specialty bids. Admin closes the sale.", done: !!trade, state: trade ? `${trade.ref} @ US$${trade.price}` : undefined },
+    { n: 7, role: "Broker and buyers", href: `/lots/${lot}`, title: "Bid in Sale 49", detail: "Broker acknowledges Mombasa Green's risk disclosure and bids; two refused bids (off the price step, outside today's price limits); East Africa Specialty bids. Admin closes the sale.", done: !!trade, state: trade ? `${trade.ref} @ US$${trade.price}` : undefined },
     { n: 8, role: "Bank and warehouse", href: "/bank", title: "Settle: delivery versus payment", detail: "Bank confirms payment, warehouse confirms release, cooperative sees its KES payout.", done: settlement?.status === "settled", state: settlement?.status },
     { n: 9, role: "Compliance", href: "/compliance", title: "Surveillance and limits", detail: "Review the self-trade alert; set a limit and show a refused order; halt and resume.", done: false, state: `${alerts} open alert(s)` },
-    { n: 10, role: "Public", href: "/market", title: "Market data and traceability", detail: "The trade in public prices; KD-0412's full trace.", done: false },
-    { n: 11, role: "Exchange admin", href: "/admin/sandbox", title: "Sandbox controls", detail: "Caps, kill switch and the demo clock.", done: false },
+    { n: 10, role: "Public", href: "/market", title: "Market board and traceability", detail: "Symbols, last prices and today's limits, with the market status and ticker; KD-0412's full trace.", done: false },
+    { n: 11, role: "Exchange admin", href: "/admin/sandbox", title: "Sandbox controls", detail: "Caps and the kill switch.", done: false },
+    { n: 12, role: "Exchange admin", href: "/admin/sandbox", title: "A buyer defaults", detail: "Advance the clock one working day: Tana Coffee Exporters has not paid for Sale 48 by its prompt date, so it is declared in default and suspended, the stock returns to the seller, and a public notice appears.", done: tana?.status === "suspended", state: tana?.status === "suspended" ? "suspended" : undefined },
+    { n: 13, role: "Public", href: "/regulations", title: "Regulations in practice", detail: "Each Kenyan rule, the control that enforces it, and the live evidence from what the room just watched.", done: false },
   ];
 
   return (

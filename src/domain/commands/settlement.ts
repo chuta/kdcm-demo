@@ -118,7 +118,25 @@ function failSettlement(ctx: Ctx, s: Settlement, reason: string): Settlement {
   const listing = ctx.get("listings", trade.listingId);
   refreshReceiptEncumbrance(ctx, listing.receiptId);
   ctx.save("alerts", { id: ctx.id("al"), rule: "settlement_failed", participantId: trade.buyerId, tradeId: trade.id, severity: "high", status: "open", detail: `${trade.ref}: ${reason}`, raisedAt: ctx.now() }, "alert.settlement_failed");
+  if (s.paymentStatus === "pending") declareDefault(ctx, trade.buyerId, trade.ref, s.deadline);
   return out;
+}
+
+/**
+ * D43: a buyer that has not paid by the prompt date (T+5 working days) is declared in default
+ * and suspended from trading, as the coffee regulations allow. Its open bids are cancelled and
+ * a public notice is published (the notices page reads the "participant.defaulted" event).
+ * Reinstatement is a compliance decision.
+ */
+function declareDefault(ctx: Ctx, buyerId: string, tradeRef: string, deadline: string): void {
+  const buyer = ctx.participant(buyerId);
+  if (buyer.status !== "approved") return;
+  const reason = `Declared in default: did not pay for ${tradeRef} by the prompt date, ${formatDate(deadline)}`;
+  ctx.save("participants", { ...buyer, status: "suspended", statusReason: reason }, "participant.defaulted", reason);
+  for (const o of ctx.filter("orders", (o) => o.participantId === buyerId && ["open", "partially_filled"].includes(o.status))) {
+    if (o.holdId) releaseHold(ctx, o.holdId, "Buyer in default");
+    ctx.save("orders", { ...o, status: "cancelled" }, "order.cancelled", "Buyer declared in default");
+  }
 }
 
 export function raiseDispute(ctx: Ctx, tradeId: string, note: string): Settlement {

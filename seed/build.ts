@@ -84,6 +84,7 @@ export function buildSeed(): Snapshot {
   setClock(eatTime("2026-08-03", "09:00:00"));
   deposit(IDS.easb, 400000, "Opening deposit");
   deposit(IDS.mombasa, 400000, "Opening deposit");
+  deposit(IDS.tana, 30000, "Opening deposit");
 
   // ---- KD-0427: certified Sep 1, KDCM inspection expires Nov 30 ----
   prepareLot({
@@ -133,6 +134,13 @@ export function buildSeed(): Snapshot {
       });
       list("KD-0421", USERS.faith, 52, 280, addDays(sale, -5));
       lotsThisWeek.push({ lotId: "KD-0421", grade: "AB", bags: 52, reserve: 280, cap: 310 });
+      // KD-0424: Tumaini PB bought by Tana Coffee Exporters, which never pays (D43). Its prompt
+      // date is Tue Dec 8, so advancing the demo clock one working day declares Tana in default.
+      prepareLot({
+        lotId: "KD-0424", depositor: IDS.tumaini, depositorUser: USERS.david, grade: "PB", bags: 24, region: "Kiambu", factory: "Tumaini Estate factory",
+        cup: 84, notes: "Lemon, black tea, sweet", at: addDays(sale, -7), location: "Bay A-24", screen: 15,
+      });
+      list("KD-0424", USERS.david, 24, 295, addDays(sale, -5));
     }
 
     setClock(sale);
@@ -146,10 +154,15 @@ export function buildSeed(): Snapshot {
       trading.placeOrder(as(USERS.daniel), { listingId: l.id, price: easbWins ? top : second, bags: lot.bags });
       trading.placeOrder(as(USERS.amina), { listingId: l.id, price: easbWins ? second : top, bags: lot.bags });
     }
+    if (w === 3) {
+      const l = store.list("listings").find((x) => x.lotId === "KD-0424")!;
+      trading.placeOrder(as(USERS.hassan), { listingId: l.id, price: 312, bags: 24 });
+      trading.placeOrder(as(USERS.daniel), { listingId: l.id, price: 306, bags: 24 });
+    }
     setClock(addDays(sale, 0.1));
     const { trades } = trading.closeSession(as(USERS.ops), session.id);
     setClock(addDays(sale, 1));
-    for (const t of trades) {
+    for (const t of trades.filter((t) => t.buyerId !== IDS.tana)) {
       settlement.confirmPayment(as(USERS.esther), t.id, `HSB-${t.ref.slice(-6)}`);
       settlement.confirmRelease(as(USERS.samuel), t.id, `REL-${t.ref.slice(-6)}`);
     }

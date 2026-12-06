@@ -523,3 +523,62 @@ any change.
   copy of the demo, which resets on a cold start. The live demo runs locally.
   A shared hosted database would remove this limit if a public link is ever
   needed for the full run of show.
+
+### D41 Daily price limits
+- Each contract has `priceLimitPct` (10% in v1). A bid must lie within that
+  fraction of the grade's last price **before today** (EAT), with the band
+  rounded inward to the price step. Today's trades do not move today's band.
+- Failed trades are not a reference. With no reference trade, or a limit of 0,
+  there is no band.
+- The check runs right after the price-step check. A refused order is kept
+  with `rejectCode: "price_limit"` and the reason, which names the band and
+  the reference price.
+- The limit is part of the contract, so changing it needs a new contract
+  version and CMA approval (rule 10). Idea taken from GCX's minimum and
+  maximum prices; the rule and wording are KDCM's.
+
+### D42 Market board, symbols, status and ticker
+- Symbols read category, grade and delivery centre: `ARA-AA-NBO` is Arabica AA
+  delivered at Nairobi. Warehouses carry a centre code. Every grade a current
+  contract permits has a row, traded or not.
+- The board (on `/market`) shows the last price, the change from the symbol's
+  previous trade (with ▲/▼ and a sign, never color alone), the last 8 prices,
+  the last trade date, today's limits and open listings.
+- The market status is OPEN when a session is open, HALTED when sessions are
+  halted or the kill switch is on, and CLOSED otherwise. Trading hours are
+  shown as text; the demo clock does not enforce them.
+- A ticker of last prices runs under the app's navigation and on the landing
+  page. It pauses on hover and focus, and does not move for people who ask
+  for reduced motion.
+
+### D43 Buyer default, public notices and members register
+- Under the coffee regulations a buyer pays within 5 working days and can be
+  suspended if it does not. When a settlement fails with the **payment still
+  outstanding**, the buyer is declared in default: suspended with the reason,
+  open bids cancelled, stock returned to the seller (as before), and the audit
+  event `participant.defaulted` written. If the buyer paid and delivery
+  failed, the buyer is not in default.
+- The seed adds Tana Coffee Exporters Ltd, which bought KD-0424 in Sale 48
+  (Dec 1) and never pays. Its prompt date is Tue Dec 8, so **Advance one
+  working day** on the sandbox page declares it in default during the demo.
+- `/notices` is a public feed of admissions, defaults, suspensions,
+  reinstatements, halts, the kill switch and contract approvals. It is
+  generated from records and the audit log, so it cannot disagree with them.
+  Members admitted before the audit history use their identity-check date.
+- `/members` is the public register: member IDs by type (`KDCM-PM-001`, using
+  the D39 codes), region and status, searchable. Rejected applicants and
+  exchange staff are not listed; personal contacts are not shown.
+
+### D44 Regulations in practice
+- `/regulations` maps 14 Kenyan requirements to the KDCM control that
+  enforces each, with live evidence counted from records and the audit log
+  (refusals by code, settlements within T+5, defaults, halts, audit events)
+  and a "try it" link.
+- Refusals are counted from rejected orders (`rejectCode`) and refused
+  commands in the audit log (`after.code`), so the numbers change as the room
+  watches the demo.
+- Each row says whether the rule is enforced in the platform, enforced with
+  the external system simulated, or partly covered. Two rows are honest
+  "partly": suspicious-transaction reporting to the FRC and data protection.
+- The summaries are plain language for discussion and are labelled "to be
+  confirmed with counsel".

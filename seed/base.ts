@@ -22,6 +22,7 @@ export const IDS = {
   admin: "kdcm",
   compliance: "org-kdcm-compliance",
   sunrise: "org-sunrise",
+  tana: "org-tana",
 } as const;
 
 export const USERS = {
@@ -40,6 +41,7 @@ export const USERS = {
   ops: "u-ops",
   comp: "u-comp",
   sunrise: "u-sunrise",
+  hassan: "u-hassan",
 } as const;
 
 const p = (id: string, name: string, role: Participant["role"], extra: Partial<Participant> = {}): Participant => ({
@@ -70,6 +72,7 @@ export const participants: Participant[] = [
   p(IDS.bank, "Highlands Settlement Bank", "bank", { contactName: "Esther W." }),
   p(IDS.admin, "KDCM operations desk", "admin", { contactName: "Operations desk" }),
   p(IDS.compliance, "KDCM compliance", "compliance", { contactName: "Compliance officer" }),
+  p(IDS.tana, "Tana Coffee Exporters Ltd", "buyer", { region: "Garissa", contactName: "Hassan A." }),
   p(IDS.sunrise, "Sunrise Agro Traders", "buyer", { status: "pending", contactName: "Sunrise desk", kyc: { result: "refer", ref: "KYC-SUNRISE-2611", checkedAt: "2026-12-05T07:00:00.000Z" } }),
 ];
 
@@ -89,6 +92,7 @@ export const users: User[] = [
   { id: USERS.ops, name: "Operations desk", participantId: IDS.admin, role: "admin" },
   { id: USERS.comp, name: "Compliance officer", participantId: IDS.compliance, role: "compliance" },
   { id: USERS.sunrise, name: "Sunrise desk", participantId: IDS.sunrise, role: "buyer" },
+  { id: USERS.hassan, name: "Hassan A.", participantId: IDS.tana, role: "buyer" },
 ];
 
 export const commodities: Commodity[] = [{ id: "com-coffee", name: "Coffee", unit: "50 kg bag" }];
@@ -194,8 +198,8 @@ export const schemes: CertificationScheme[] = [
 ];
 
 export const warehouses: Warehouse[] = [
-  { id: "wh-karibu", operatorId: IDS.karibu, name: "Karibu Warehousing and Dry Mill", location: "Nairobi", capacityBags: 5000, licenseStatus: "licensed", licenseExpiry: "2027-06-30T20:59:59.000Z" },
-  { id: "wh-thika", operatorId: IDS.thika, name: "Thika Bulk Stores", location: "Thika", capacityBags: 2000, licenseStatus: "suspended", licenseExpiry: "2027-03-31T20:59:59.000Z" },
+  { id: "wh-karibu", operatorId: IDS.karibu, name: "Karibu Warehousing and Dry Mill", location: "Nairobi", centreCode: "NBO", capacityBags: 5000, licenseStatus: "licensed", licenseExpiry: "2027-06-30T20:59:59.000Z" },
+  { id: "wh-thika", operatorId: IDS.thika, name: "Thika Bulk Stores", location: "Thika", centreCode: "THK", capacityBags: 2000, licenseStatus: "suspended", licenseExpiry: "2027-03-31T20:59:59.000Z" },
 ];
 
 const APPROVED_AT = eatTime("2026-08-03", "10:00:00");
@@ -210,6 +214,7 @@ const contractBase = {
   currency: "USD" as const,
   priceUnit: "US$ per 50 kg bag",
   priceStep: 1,
+  priceLimitPct: 0.1,
   deliveryCenters: ["Karibu Warehousing and Dry Mill, Nairobi"],
   deliveryTerms: "In-store at the delivery center; title transfers to the buyer on settlement",
   deliveryPeriodDays: 14,
@@ -252,7 +257,7 @@ export const contracts: ContractSpec[] = [
 ];
 
 /** Opening balances used while building history; reset to demo targets at the end. */
-export const accounts: Account[] = [IDS.nyeri, IDS.kiriti, IDS.ngare, IDS.tumaini, IDS.lakeBasin, IDS.easb, IDS.mombasa, IDS.sunrise].map((pid) => ({
+export const accounts: Account[] = [IDS.nyeri, IDS.kiriti, IDS.ngare, IDS.tumaini, IDS.lakeBasin, IDS.easb, IDS.mombasa, IDS.sunrise, IDS.tana].map((pid) => ({
   id: "acc-" + pid.slice(4),
   participantId: pid,
   currency: "USD",

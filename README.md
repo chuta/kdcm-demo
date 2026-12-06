@@ -16,7 +16,7 @@ inherit it.
 
 ## Run it on a laptop (offline)
 
-You need **Node.js 20 or later**. Use the internet once, to install:
+You need **Node.js 22** (20.18 also works). Use the internet once, to install:
 
 ```bash
 git clone https://github.com/chuta/kdcm-demo.git
@@ -77,6 +77,26 @@ organization, people, settlement account, documents, declarations, review.
 declarations, which are ticked by hand. Applications are **not stored**: they
 live in the browser tab, and the checks on submit are simulated.
 
+### The exchange and its rules
+
+- **Market data** (`/market`) opens with the market board: a symbol for each
+  grade and delivery centre (for example `ARA-AA-NBO`), last price, change,
+  trend, today's price limits and open listings. The market status (OPEN,
+  HALTED, CLOSED) and a price ticker sit under the menu on every screen and on
+  the landing page.
+- **Daily price limits**: a bid more than 10% away from the grade's last price
+  before today is refused, with the band in the message. Try a bid of US$400
+  on KD-0412.
+- **Buyer default**: Tana Coffee Exporters bought a lot in Sale 48 and has not
+  paid. On **Exchange admin → Sandbox**, **Advance one working day** passes its
+  prompt date: Tana is declared in default and suspended, the stock goes back
+  to the seller, and a notice appears.
+- **Notices** (`/notices`) and **Members** (`/members`) are the public notices
+  feed and the members register.
+- **Regulations in practice** (`/regulations`) maps each Kenyan rule to the
+  control that enforces it, with live counts from what has happened in the
+  demo. Close the demo here.
+
 ### Switching roles
 
 There is no login. Choose a demo user from the picker in the top bar; their
@@ -88,6 +108,7 @@ workspace opens.
 | Warehouse operator | Samuel O., Karibu Warehousing and Dry Mill |
 | Certification officer | Joyce M., Kenya Coffee Quality Services |
 | Buyer | Daniel K., East Africa Specialty Buyers Ltd |
+| Buyer that defaults | Hassan A., Tana Coffee Exporters Ltd |
 | Broker | Brian T., Rift Valley Commodity Brokers (bids for Mombasa Green Coffee Traders) |
 | Settlement bank | Esther W., Highlands Settlement Bank |
 | Exchange administrator | KDCM operations desk |
@@ -101,7 +122,7 @@ it would be in the real system.
 
 Play the backup recording:
 [`e2e/recordings/kdcm-run-of-show.mp4`](e2e/recordings/kdcm-run-of-show.mp4)
-(about 2.5 minutes, no sound). It is the whole run of show, recorded by the
+(about 3 minutes, no sound). It is the whole run of show, recorded by the
 browser test below.
 
 ## Checks
@@ -110,7 +131,7 @@ browser test below.
 npm test
 ```
 
-56 unit tests: every rule, state machine, the fee and matching engines, and
+63 unit tests: every rule, including price limits and buyer default, state machine, the fee and matching engines, and
 the hero lot with exact numbers (the cooperative is paid KES 1,723,241.34).
 
 ```bash

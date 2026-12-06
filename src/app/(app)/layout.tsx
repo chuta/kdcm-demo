@@ -6,12 +6,17 @@ import { store } from "@/server/market";
 import { currentUser } from "@/server/session";
 import { pickerUsers } from "@/server/view";
 import { NavLinks } from "@/ui/nav";
+import { marketBoard, marketStatus } from "@/domain/board";
+import { StatusPill, Ticker } from "@/ui/board";
 
 export const dynamic = "force-dynamic";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const user = await currentUser();
-  const cfg = store().getConfig();
+  const s = store();
+  const cfg = s.getConfig();
+  const status = marketStatus(s);
+  const board = marketBoard(s);
   return (
     <>
         <div className="bg-amber-300 px-4 py-1 text-center text-xs font-semibold text-amber-950" data-testid="demo-banner">
@@ -33,6 +38,12 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
             </div>
           </div>
           <NavLinks role={user?.role} />
+          <div className="border-t border-stone-800 bg-stone-950/60">
+            <div className="mx-auto flex max-w-[1240px] items-center gap-3 px-5">
+              <Link href="/market" className="shrink-0 py-1"><StatusPill status={status} dark /></Link>
+              <div className="min-w-0 flex-1"><Ticker rows={board} dark /></div>
+            </div>
+          </div>
         </header>
         <main>{children}</main>
         <footer className="mx-auto max-w-[1240px] px-5 py-8 text-xs text-stone-500">

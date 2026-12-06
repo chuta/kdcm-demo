@@ -45,6 +45,8 @@ const expectText = async (text) => page.getByText(text, { exact: false }).first(
 try {
   await page.goto(BASE + "/", { waitUntil: "networkidle" });
   await page.getByTestId("demo-banner").waitFor();
+  await page.getByTestId("market-status").first().waitFor();
+  await page.getByTestId("ticker").first().waitFor();
   await shot("landing");
   await click("access-kdcm");
   await page.waitForURL("**/start");
@@ -129,6 +131,9 @@ try {
   await bid.locator('[name="price"]').fill("330.5");
   await click("bid-submit"); await toast("error", "Price must be a multiple of US$1.");
   await shot("refused-bid");
+  await bid.locator('[name="price"]').fill("400");
+  await click("bid-submit"); await toast("error", "outside today's price limits of US$305 to US$371");
+  await shot("refused-price-limit");
   await bid.locator('[name="price"]').fill("330");
   await click("bid-submit"); await toast("ok", "Bid accepted");
   await as("u-daniel", "/lots/KD-0412");
@@ -172,6 +177,7 @@ try {
 
   // 11. Market data and traceability.
   await page.goto(BASE + "/market", { waitUntil: "networkidle" });
+  await page.getByTestId("symbol-ARA-AA-NBO").waitFor();
   await expectText("US$335");
   await shot("market");
   await page.goto(BASE + "/lots/KD-0412/trace", { waitUntil: "networkidle" });
@@ -186,6 +192,24 @@ try {
   await shot("kill-switch");
   await click("kill-off"); await toast("ok", "Kill switch off");
   log("kill switch on and off");
+
+  // 13. A buyer defaults: Sale 48's prompt date passes unpaid.
+  await click("advance-clock"); await toast("ok", "Clock advanced");
+  await page.goto(BASE + "/notices", { waitUntil: "networkidle" });
+  await page.getByTestId("notice-default").first().waitFor();
+  await expectText("Tana Coffee Exporters Ltd declared in default");
+  await shot("default-notice");
+  await page.goto(BASE + "/members?q=Tana", { waitUntil: "networkidle" });
+  await expectText("Declared in default");
+  log("Tana Coffee Exporters declared in default; notice published; register updated");
+
+  // 14. Regulations in practice: the evidence reflects what just happened.
+  await page.goto(BASE + "/regulations", { waitUntil: "networkidle" });
+  const ev = async (id) => (await page.getByTestId(`reg-${id}-evidence`).innerText()).trim();
+  if (!(await ev("default")).startsWith("1")) throw new Error(`default evidence: ${await ev("default")}`);
+  if (!/^[1-9]/.test(await ev("orderly"))) throw new Error(`orderly evidence: ${await ev("orderly")}`);
+  await shot("regulations");
+  log("regulations map shows the default and the refused bids as evidence");
   console.log("PASS: hero-lot run of show");
 } catch (e) {
   await page.screenshot({ path: "e2e-failure.png", fullPage: true }).catch(() => {});

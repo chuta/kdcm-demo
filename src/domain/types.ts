@@ -156,6 +156,7 @@ export interface Warehouse {
   capacityBags: number;
   licenseStatus: "licensed" | "suspended" | "unlicensed";
   licenseExpiry: ISODate;
+  centreCode: string; // delivery centre code used in contract symbols, e.g. NBO
 }
 
 export type InventoryState =
@@ -230,6 +231,8 @@ export interface ContractSpec {
   currency: "USD";
   priceUnit: string;
   priceStep: number;
+  /** Daily price limit: bids must be within this fraction of the reference price (0 = no limit). */
+  priceLimitPct: number;
   deliveryCenters: string[];
   deliveryTerms: string;
   deliveryPeriodDays: number;
@@ -293,6 +296,7 @@ export interface Order {
   filledBags: number;
   status: OrderStatus;
   rejectReason?: string;
+  rejectCode?: string;
   holdId?: string;
   placedAt: ISODate;
   seq: number; // time priority tiebreaker

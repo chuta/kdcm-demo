@@ -1,12 +1,12 @@
 // Sessions, orders, pre-trade checks and trade execution (M7, rules 6, 7, 8, 13).
-import { settlementDeadline } from "../clock";
+import { eatDate, settlementDeadline } from "../clock";
 import { assertParticipantActive, type Ctx } from "../context";
 import { DomainError, refuse } from "../errors";
 import { computeFees, toKes } from "../fees";
 import { clearCallAuction, isOnStep, matchContinuous } from "../matching";
 import { cents, usd } from "../money";
 import { assertTransition } from "../stateMachines";
-import type { Listing, Order, SurveillanceAlert, Trade, TradingSession } from "../types";
+import type { ContractSpec, Listing, Order, SurveillanceAlert, Trade, TradingSession } from "../types";
 import { accountOf, availableFunds, placeHold, releaseHold, resizeHold } from "./funds";
 import { endListing } from "./listings";
 import { setInventoryState } from "./warehouse";
@@ -101,6 +101,27 @@ function positionBags(ctx: Ctx, participantId: string, commodityId: string): num
   return held + bidding;
 }
 
+export interface PriceBand { grade: string; reference: number; lower: number; upper: number; tradeRef: string }
+
+/**
+ * Today's price limits for a grade (D41). The reference is the last trade of the grade before
+ * today (EAT); the band is ±priceLimitPct of it, rounded inward to the price step.
+ * No reference trade or a zero limit: no band.
+ */
+export function priceBand(ctx: Ctx, contract: ContractSpec, grade: string): PriceBand | undefined {
+  if (!contract.priceLimitPct) return undefined;
+  const today = eatDate(ctx.now());
+  const failed = new Set(ctx.filter("settlements", (s) => s.status === "failed").map((s) => s.tradeId));
+  const ref = ctx
+    .filter("trades", (t) => t.grade === grade && eatDate(t.executedAt) < today && !failed.has(t.id))
+    .sort((a, b) => b.executedAt.localeCompare(a.executedAt) || b.ref.localeCompare(a.ref))[0];
+  if (!ref) return undefined;
+  const step = contract.priceStep;
+  const lower = Math.round(Math.ceil((ref.price * (1 - contract.priceLimitPct)) / step - 1e-9) * step * 100) / 100;
+  const upper = Math.round(Math.floor((ref.price * (1 + contract.priceLimitPct)) / step + 1e-9) * step * 100) / 100;
+  return { grade, reference: ref.price, lower, upper, tradeRef: ref.ref };
+}
+
 /**
  * Pre-trade checks, in the order of DECISIONS D18. Throws the first failure as a DomainError.
  * Returns the buyer total to hold.
@@ -126,6 +147,11 @@ export function preTradeCheck(ctx: Ctx, clientId: string, brokerId: string | und
   // 3. Price step (rule 8).
   const contract = ctx.get("contracts", l.contractSpecId);
   if (!isOnStep(price, contract.priceStep)) refuse("price_step", `Price must be a multiple of ${usd(contract.priceStep)}.`);
+  // 3a. Daily price limits (D41): a band around the last price of the grade before today.
+  const band = priceBand(ctx, contract, ctx.get("lots", l.lotId).grade);
+  if (band && (price < band.lower || price > band.upper)) {
+    refuse("price_limit", `${usd(price)} is outside today's price limits of ${usd(band.lower)} to ${usd(band.upper)} (±${Math.round(contract.priceLimitPct * 100)}% of ${usd(band.reference)}, the last ${band.grade} price before today).`);
+  }
   // 4. Quantity.
   if (!Number.isInteger(bags) || bags < 1) refuse("quantity", "Quantity must be a whole number of bags.");
   if (bags > l.remainingBags) refuse("quantity", `Only ${l.remainingBags} bags remain on listing ${l.ref}.`);
@@ -191,7 +217,7 @@ export function placeOrder(ctx: Ctx, input: PlaceOrderInput): OrderResult {
   } catch (e) {
     if (!(e instanceof DomainError)) throw e;
     // Refused orders are kept, with the reason, in the order history and audit trail.
-    const rejected = ctx.save("orders", { ...order, status: "rejected", rejectReason: e.message }, "order.rejected", e.message);
+    const rejected = ctx.save("orders", { ...order, status: "rejected", rejectReason: e.message, rejectCode: e.code }, "order.rejected", e.message);
     return { ok: false, order: rejected, reason: e.message, alerts };
   }
   // Price-deviation alert: accepted, but flagged for compliance.

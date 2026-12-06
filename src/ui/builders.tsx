@@ -64,13 +64,14 @@ export function SchemeBuilder({ categories, params }: { categories: { id: string
 
 export function ContractEditor({ contractId, current, schemes, grades }: {
   contractId: string;
-  current: { deliveryCenters: string[]; priceStep: number; minBags: number; maxBags: number; optionalSchemeIds: string[]; permittedGrades: string[]; matchingMode: string; settlementDays: number };
+  current: { deliveryCenters: string[]; priceStep: number; priceLimitPct: number; minBags: number; maxBags: number; optionalSchemeIds: string[]; permittedGrades: string[]; matchingMode: string; settlementDays: number };
   schemes: { id: string; name: string }[];
   grades: string[];
 }) {
   const { run, busy } = useCommand();
   const [centers, setCenters] = useState(current.deliveryCenters.join("\n"));
   const [step, setStep] = useState(String(current.priceStep));
+  const [limit, setLimit] = useState(String(+(current.priceLimitPct * 100).toFixed(2)));
   const [minB, setMinB] = useState(String(current.minBags));
   const [maxB, setMaxB] = useState(String(current.maxBags));
   const [opt, setOpt] = useState(current.optionalSchemeIds);
@@ -87,7 +88,7 @@ export function ContractEditor({ contractId, current, schemes, grades }: {
           contractId,
           changes: {
             deliveryCenters: centers.split("\n").map((x) => x.trim()).filter(Boolean),
-            priceStep: Number(step), minBags: Number(minB), maxBags: Number(maxB), optionalSchemeIds: opt, permittedGrades: gr, matchingMode: mode, changeNote: note || undefined,
+            priceStep: Number(step), priceLimitPct: Number(limit) / 100, minBags: Number(minB), maxBags: Number(maxB), optionalSchemeIds: opt, permittedGrades: gr, matchingMode: mode, changeNote: note || undefined,
           },
         }, "Saved as a draft version. The approved version is unchanged.");
       }}
@@ -96,9 +97,10 @@ export function ContractEditor({ contractId, current, schemes, grades }: {
         <div className="col-span-2 flex flex-col gap-1"><label>Delivery centers (one per line)</label><textarea data-testid="contract-centers" rows={2} value={centers} onChange={(e) => setCenters(e.target.value)} /></div>
         <div className="flex flex-col gap-1"><label>Min price step (US$)</label><input value={step} onChange={(e) => setStep(e.target.value)} /></div>
         <div className="flex flex-col gap-1"><label>Matching mode</label><select value={mode} onChange={(e) => setMode(e.target.value)}><option value="call">Call auction</option><option value="continuous">Continuous</option></select></div>
+        <div className="flex flex-col gap-1"><label>Daily price limit (±%)</label><input data-testid="contract-price-limit" value={limit} onChange={(e) => setLimit(e.target.value)} /></div>
         <div className="flex flex-col gap-1"><label>Min bags per listing</label><input value={minB} onChange={(e) => setMinB(e.target.value)} /></div>
         <div className="flex flex-col gap-1"><label>Max bags per listing</label><input value={maxB} onChange={(e) => setMaxB(e.target.value)} /></div>
-        <div className="col-span-2 flex flex-col gap-1"><label>Change note</label><input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why this version" /></div>
+        <div className="col-span-4 flex flex-col gap-1"><label>Change note</label><input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why this version" /></div>
       </div>
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <span className="text-xs font-medium text-stone-600">Permitted grades:</span>

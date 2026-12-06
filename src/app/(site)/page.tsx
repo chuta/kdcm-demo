@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import { marketData } from "@/domain/queries";
 import { store } from "@/server/market";
 import { DemoBanner, SiteFooter, SiteNav } from "@/ui/site";
+import { marketBoard, marketStatus, TRADING_HOURS } from "@/domain/board";
+import { StatusPill, Ticker } from "@/ui/board";
 
 // Public landing page: welcomes visitors and leads into the demonstrator (/start).
 // All figures are read live from the demo market. Images are local screenshots of the app.
@@ -13,6 +15,8 @@ const usd0 = (n: number) => `US$${Math.round(n).toLocaleString("en-US")}`;
 export default function Landing() {
   const s = store();
   const md = marketData(s);
+  const board = marketBoard(s);
+  const status = marketStatus(s);
   const aa = md.grades.find((g) => g.grade === "AA");
   const participants = s.list("participants").filter((p) => p.status === "approved" && !["admin", "compliance"].includes(p.role)).length;
   const sales = s.list("sessions").filter((x) => x.status === "closed").length;
@@ -27,6 +31,12 @@ export default function Landing() {
       <section className="relative isolate overflow-hidden bg-[#0a2a1f] text-white">
         <HeroBackdrop />
         <SiteNav home />
+        <div className="relative z-10 border-y border-white/10 bg-black/20 backdrop-blur-sm">
+          <div className="mx-auto flex max-w-[1320px] items-center gap-4 px-6 lg:px-10">
+            <Link href="/market" className="shrink-0 py-1.5" title={TRADING_HOURS}><StatusPill status={status} dark /></Link>
+            <div className="min-w-0 flex-1"><Ticker rows={board} dark /></div>
+          </div>
+        </div>
 
         <div className="relative z-10 mx-auto grid max-w-[1320px] items-center gap-14 px-6 pb-28 pt-10 lg:grid-cols-12 lg:px-10 lg:pb-36 lg:pt-16">
           <div className="lg:col-span-5">

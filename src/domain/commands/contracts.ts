@@ -8,7 +8,7 @@ export type ContractChanges = Partial<
   Pick<
     ContractSpec,
     | "name" | "permittedGrades" | "qualityCriteria" | "requiredSchemeIds" | "optionalSchemeIds" | "minBags" | "maxBags"
-    | "priceStep" | "deliveryCenters" | "deliveryTerms" | "deliveryPeriodDays" | "settlementDays" | "matchingMode"
+    | "priceStep" | "priceLimitPct" | "deliveryCenters" | "deliveryTerms" | "deliveryPeriodDays" | "settlementDays" | "matchingMode"
   >
 > & { changeNote?: string };
 
@@ -33,6 +33,7 @@ function validate(ctx: Ctx, c: ContractSpec): void {
   if (c.requiredSchemeIds.some((s) => c.optionalSchemeIds.includes(s))) refuse("invalid", "A scheme cannot be both required and optional.");
   if (!(c.minBags > 0) || c.maxBags < c.minBags) refuse("invalid", "Minimum and maximum quantity are inconsistent.");
   if (!(c.priceStep > 0)) refuse("invalid", "The minimum price step must be more than zero.");
+  if (!(c.priceLimitPct >= 0 && c.priceLimitPct <= 0.5)) refuse("invalid", "The daily price limit must be between 0% (no limit) and 50%.");
   if (!(c.settlementDays > 0)) refuse("invalid", "Settlement days must be more than zero.");
   if (c.deliveryCenters.length === 0) refuse("invalid", "At least one delivery center is required.");
 }
