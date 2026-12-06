@@ -1,0 +1,457 @@
+# KDCM concept demonstrator: spec review and decisions
+
+Companion to `docs/PRD-v1.0.md`. The PRD stays the source of truth. This file
+fixes the gaps, contradictions and open choices it left, as the PRD itself
+asks ("record the choice in DECISIONS.md"). Where this file and the PRD
+disagree, this file wins for the build.
+
+Status: **agreed** · Dec 6, 2026. Chimezie (program lead) delegated the open sign-offs to the build team's judgement; they are recorded in section I.
+
+Each decision has an ID (D1, D2 …) so code, tests and review comments can
+point to it. ⚠ marks the decisions that change something the PRD states
+explicitly.
+
+---
+
+## A. Blocking contradictions in the PRD
+
+### D1 ⚠ Nyeri cannot be both "awaiting approval" and "already listed"
+The run of show approves Nyeri Highlands at 0:30, but seed lot KD-0413
+belongs to Nyeri and starts as *Listed*. A pending participant can't have a
+published listing (business rule 1).
+
+**Decision:** KD-0413's depositor becomes **Kiriti Farmers' Cooperative**.
+Nyeri starts as `pending`, so the hero cooperative's onboarding stays in the
+story. All other cooperatives are seeded `approved`.
+
+### D2 ⚠ Two competing bids need call-auction mode, so it becomes a Must
+In continuous matching (Must), the first bid at or above US$320 fills the
+whole lot at once, and the second buyer never competes. Run-of-show step 8
+only works with call auction (Should).
+
+**Decision:** promote **call auction to Must**. The Arabica contract runs in
+call-auction mode, as the Nairobi Coffee Exchange does. Continuous matching is
+still built and unit-tested, and the Robusta contract uses it (D6).
+
+### D3 Orders target a lot, not a pooled contract book
+The data model lets an order reference either a listing or a contract
+version. The two lead to different engines.
+
+**Decision:** every order references one **listing**, which means one lot and
+one receipt. The order book is per listing, and the contract version comes
+from the listing. This keeps every trade traceable to its cooperative, which
+is the appendix's lesson from Ethiopia's exchange.
+
+### D4 ⚠ What "release" and "receipt transfer" mean at settlement
+The PRD says the warehouse "releases" stock **and** the receipt "transfers to
+the buyer". Read literally, the buyer ends up holding a receipt for coffee
+that has left the warehouse.
+
+**Decision:** delivery means **transfer of title inside the warehouse**.
+- The warehouse operator's *Confirm release* earmarks the bags out of the
+  seller's account and into the buyer's.
+- At settlement the receipt's holder becomes the buyer (`transferred`), and
+  the seller's inventory record goes to `released` ("released to buyer").
+- Loading coffee out of the warehouse physically is out of scope.
+
+### D5 Inventory states: one list
+M4 and the state-machine table list different states.
+
+**Decision:** use the state machine's list: `received`, `in_certification`,
+`available`, `reserved`, `traded`, `released`, `rejected`, plus `pledged`
+(Could, not built unless time allows). **Listing eligibility is computed,
+not stored:** the lot is `available` *and* every certification its contract
+requires is approved and unexpired. An expired certification is a
+certification state, not an inventory state, so KD-0427 starts `available`
+but ineligible.
+
+### D6 Robusta has no grades and no contract
+KD-0430 is Robusta, but only Arabica grades are defined.
+
+**Decision:** Robusta grades are **Screen 18, Screen 15, Screen 12, FAQ**.
+This is an illustrative convention, labeled as such, and Kefa's grades drop
+in as data. KD-0430 is Screen 15. A second contract, **KDCM-COF-ROB-SPOT**,
+runs in **continuous** mode. KD-0430 never reaches trading in the demo, so
+continuous mode is covered by unit tests and by the e2e test.
+
+### D7 Participant `rejected` state
+`rejected` appears in the transitions but not in the states.
+
+**Decision:** the states are `pending`, `approved`, `rejected`, `suspended`.
+`rejected` is terminal; to try again, the organization registers again.
+
+---
+
+## B. Market design choices the PRD left open
+
+### D8 Contracts: one per category, grades as a permitted list
+The seeded contracts are:
+
+| Field | KDCM-COF-ARA-SPOT | KDCM-COF-ROB-SPOT |
+|---|---|---|
+| Category | Arabica | Robusta |
+| Permitted grades | AA, AB, PB, C, E, TT | Screen 18, 15, 12, FAQ |
+| Required certification | KDCM quality inspection | KDCM quality inspection |
+| Optional schemes | Rainforest Alliance, Fairtrade, Organic | none |
+| Matching mode | Call auction | Continuous |
+| Lot unit | 50 kg bag | 50 kg bag |
+| Min / max per listing | 10 / 500 bags | 10 / 500 bags |
+| Price | US$ per 50 kg bag, step **US$1** | same |
+| Delivery center | Karibu Warehousing and Dry Mill, Nairobi | same |
+| Delivery terms | In-store, title transfer (D4) | same |
+| Settlement | DvP, T+5 working days | same |
+| Status at reset | v1 approved | v1 approved |
+
+### D9 Trading sessions belong to a contract, not a contract version
+A session ("Sale 49") opens for a contract ID and covers listings on any
+approved version of it. That lets v1 and v2 listings sit in the same sale
+(D16). The Arabica Sale 49 is **already open at reset**, which saves a click
+in the demo.
+
+### D10 Call-auction rules
+- While the session is open, buyers submit limit bids on a listing. Bids are
+  visible in the book; bidder names are hidden from other buyers.
+- When the admin closes the session, each listing clears on its own.
+  - Bids are ranked by price, then by time.
+  - Bids fill from the top until the listing's quantity runs out.
+  - Bids below the reserve never fill.
+- **Uniform price:** every fill on a listing trades at the lowest accepted
+  bid's price.
+- Partial fills are allowed. Unfilled bids expire when the session closes,
+  and their funds holds are released.
+- The listing is the seller's offer, so sellers place no separate orders in
+  call mode.
+
+### D11 Continuous rules
+- Publishing a listing places a resting sell order at the reserve.
+- A bid at or above the best ask fills at the resting price, with price-time
+  priority. Partial fills are allowed.
+
+### D12 ⚠ Who pays which fees
+The PRD gives fee rates but not who pays them. All rates live in
+configuration.
+
+| Fee | Rate | Paid by |
+|---|---|---|
+| Exchange fee | 0.3% | Buyer **and** seller |
+| Investor compensation levy | **0.01% placeholder, shown as "rate to confirm"** | Buyer **and** seller |
+| Settlement provider fee | 0.3% | Buyer |
+| Broker fee | 1% | The client, only on brokered orders |
+
+The buyer's funds check is `price × qty + buyer fees`. That amount is
+**held** when the bid is accepted and released if the bid doesn't fill. The
+cooperative's payout is `value − seller fees`, converted at KES 129 per US$.
+
+### D13 Partial fills split the receipt
+At settlement, if the traded quantity is less than the receipt's quantity:
+- the registry adapter issues a new receipt to the buyer for the traded
+  bags;
+- the seller's receipt is reduced to the remainder and goes back to `issued`.
+
+### D14 Settlement mechanics
+- **Payment confirmation** is the settlement bank's *Confirm payment*. It
+  turns the buyer's hold into a debit, through the bank adapter.
+- **Delivery confirmation** is the warehouse operator's *Confirm release*
+  (D4).
+- The first confirmation moves the trade to `processing`; both together move
+  it to `settled`. At `settled`, the receipt transfers and the payout is
+  credited.
+- If T+5 passes, the trade goes to `failed`:
+  - the hold is released;
+  - the seller's inventory goes back to `available`;
+  - the receipt goes back to `issued`;
+  - an alert is raised.
+- Either party can raise `disputed`. Compliance then moves the trade back to
+  `processing` or to `failed`, with a recorded outcome.
+
+### D15 Certification expiry while a lot is listed
+When a required certification expires or is rejected:
+- any published listing on the lot is **withdrawn**;
+- its open bids are cancelled and their holds released;
+- the inventory goes back to `available`, now ineligible.
+
+The refusal message names the date, for example "Certification expired on
+Nov 30, 2026".
+
+### D16 Contract versioning in the demo
+Editing an approved contract creates a v2 draft. The draft is submitted, then
+approved through a simulated CMA step with about 1 s of delay. When v2 is
+approved, v1 becomes `superseded`.
+
+Listings already published on v1 **keep v1** and still trade. New listings
+must use the current version (rule 4, checked when the listing is created).
+The demo edit is to add a second delivery center, *Mombasa*.
+
+### D17 Listing flow
+1. The cooperative creates a listing; it goes `draft` → `pending_approval`.
+2. The admin publishes it. Publishing reserves the inventory and encumbers
+   the receipt.
+3. The rules are checked both at submission and at publication:
+   - the quantity can't exceed what is available;
+   - a receipt can back only one open listing (rule 5);
+   - the lot must be eligible.
+
+### D18 Order of pre-trade checks and refusal messages
+The server runs the checks in this order and returns the **first** failure,
+in plain words:
+
+1. Participants approved; for broker orders, the broker is authorized for the client and the client has acknowledged the risk disclosure
+2. Session open (and no halt)
+3. Price is a multiple of the step
+4. Quantity is between 1 and the remaining quantity on the listing
+5. Within the participant's trading limit
+6. Within the sandbox per-transaction cap
+7. Funds cover price × qty plus buyer fees
+8. No self-trade (if it fails, raise an alert)
+
+The broker check moved to step 1 during the build: an unauthorized broker
+should be stopped before anything else is evaluated.
+
+### D19 Demo clock
+The app runs on a **demo clock, not the laptop's clock**, so the demo is the
+same every time.
+- Reset sets it to **Tue Dec 8, 2026 09:00 EAT**.
+- The admin's sandbox panel has *Advance 1 working day*, to demonstrate a T+5
+  failure or a certification expiry.
+- Kenyan public holidays are configuration: Dec 12 (Jamhuri Day), Dec 25,
+  Dec 26 and Jan 1. A hero trade on Dec 8 must settle by **Tue Dec 15**.
+
+### D20 Limits
+Compliance sets two kinds of limit per participant:
+- **maximum order value** (US$);
+- **position limit** (bags held per commodity, counting holds).
+
+The sandbox per-transaction cap (US$25,000) is a separate, market-wide
+check.
+
+### D21 Self-trade
+The seed includes one past self-trade alert: a broker bid for Kiriti on
+Kiriti's own listing KD-0418, refused. The same attempt can be repeated live
+from the broker screen, and it raises a new alert.
+
+---
+
+## C. Seed data corrections and additions
+
+### D22 Lot starting states, made exact
+- **KD-0412** has a delivery note from Nyeri but no inventory record. Warehouse
+  intake creates the record in the `received` state. Nyeri must be approved
+  first.
+- **KD-0413** is Kiriti's (D1). Inventory `reserved`, receipt `encumbered`,
+  listing published on contract **v1**, in Sale 49.
+- **KD-0418:** the "Certifications: None" column means *no optional
+  schemes*. The required KDCM inspection is seeded as approved. Inventory
+  `reserved`, listing published on v1, in Sale 49.
+- **KD-0421** settled last week. Buyer: Mombasa Green Coffee Traders, which
+  now holds the receipt.
+- **KD-0427:** KDCM inspection issued Sep 1, expired **Nov 30, 2026**.
+  Inventory `available`, not eligible to list.
+- **KD-0430:** inventory `in_certification`, KDCM inspection `pending`.
+
+### D23 Extra seed participants
+- **Sunrise Agro Traders**, `pending`, with an identity check that returns
+  *refer*, so the admin has someone to **reject** with a reason.
+- **Mombasa Green Coffee Traders** is a client of **Rift Valley Commodity
+  Brokers**, with the risk disclosure not yet acknowledged. This gives the
+  broker role a live part in step 8.
+- The demo user picker shows the 9 role personas plus Mombasa Green. The
+  other cooperatives sit under "More participants".
+
+### D24 Certification validity for the hero lot
+- KDCM quality inspection: issued Dec 8, valid 90 days, to Mar 8, 2027.
+- Rainforest Alliance: certificate RA-KE-0457-26 (fictional), expiring Jun 30,
+  2027.
+
+### D25 Trade history
+There are 20 settled trades from Nov 9 to Dec 4, so the charts aren't empty.
+Price bands in US$ per bag (illustrative):
+
+| Grade | Band |
+|---|---|
+| AA | 300–360 |
+| AB | 270–310 |
+| PB | 290–320 |
+| C | 240–260 |
+
+Every figure in the demo is computed from these trades plus the live ones.
+None is hard-coded.
+
+### D26 New entities beyond the PRD data model
+
+| Entity | What it holds |
+|---|---|
+| `DeliveryNote` | A lot delivered but not yet received |
+| `Account` | Participant, currency, balance, held amount (segregated per client) |
+| `FundsHold` | A hold placed by a bid |
+| `BrokerClient` | Which clients a broker may trade for, and whether each acknowledged the risk disclosure |
+| `FeeSchedule` | Fee rates and who pays each |
+| `Holiday` | Kenyan public holidays used for T+5 |
+| `DemoClock` | The demo clock's current time (kept in `SandboxConfig`) |
+
+---
+
+## D. The hero lot, with numbers
+
+These figures are the expected values in the end-to-end test.
+
+| Step | Value |
+|---|---|
+| Intake | 40 bags AA, 2,004 kg net, moisture 10.8%, bay B-07 |
+| KDCM inspection | Screen 18+, defects 4 per 300 g, cup score 87, liquorer "J. Mwangi" (fictional) |
+| Receipt | WR-KE-2026-000412, simulated registry |
+| Listing | On contract **v2** (after step 6), reserve US$320, 40 bags, Sale 49 |
+| Refused bid | Mombasa via broker at US$330.50: "Price must be a multiple of US$1." |
+| Bids | Mombasa via broker 40 @ US$330 (hold US$13,412.52, including the 1% broker fee); East Africa Specialty 40 @ US$335 (hold US$13,481.74) |
+| Close Sale 49 | East Africa Specialty wins 40 bags @ **US$335**; trade value **US$13,400**; Mombasa's hold released |
+| Buyer pays | 13,400 + 40.20 exchange + 40.20 settlement + 1.34 levy = **US$13,481.74**; balance 60,000 → 46,518.26 |
+| Seller fees | 40.20 exchange + 1.34 levy |
+| Payout | **US$13,358.46 = KES 1,723,241.34** at 129 |
+| Settlement deadline | Tue Dec 15, 2026 (T+5 working days) |
+| End state | Trade `settled`; receipt `transferred` to East Africa Specialty; inventory `released`; the trade appears in public prices for AA |
+
+Compliance step (10), after the admin opens Sale 50:
+1. Set East Africa Specialty's maximum order value to US$10,000.
+2. East Africa Specialty bids 64 @ US$295 on KD-0413 (US$18,880). The order is
+   refused: "Order value US$18,880 exceeds your limit of US$10,000".
+3. Halt trading: every new order is refused. Resume.
+
+---
+
+## E. Revised run of show
+
+The changes from the PRD are in **bold**.
+
+1. **0:00** Why KDCM.
+2. **0:30 Admin.** Approve Nyeri; **reject Sunrise Agro with a reason**. Show
+   the coffee configuration.
+3. **1:30 Warehouse.** Receive KD-0412. Send it for certification.
+4. **2:30 Certification.** KDCM inspection and Rainforest Alliance; approve.
+   Add a new scheme live.
+5. **4:00 Warehouse.** Issue the receipt (simulated registry).
+6. **4:30 Admin.** Show contract v1. **Edit it, so v2 is created, submitted and
+   approved (simulated CMA). KD-0413 still shows v1.**
+7. **5:00 Cooperative.** List KD-0412 at US$320. **Admin publishes it in one
+   click.**
+8. **5:30 Buyers.**
+   - **The broker places Mombasa's bid; the risk disclosure is acknowledged
+     first.**
+   - Show the refused bid.
+   - Both buyers bid.
+   - **Admin closes Sale 49 and the auction clears at US$335.**
+9. **7:00 Settlement.** Bank confirms payment, **so the trade is
+   `processing`, not settled**. Warehouse confirms release, so it is
+   `settled`. Show the cooperative's KES payout.
+10. **8:30 Compliance.** Review the self-trade alert. **Admin opens Sale 50.**
+    Set the limit and show the refused order. Halt and resume.
+11. **9:30 Market data and traceability.**
+12. **10:30 Sandbox controls.** Caps, kill switch, **demo clock**. Innovation
+    layer only if approved.
+13. **11:00 Close.**
+
+---
+
+## F. Scope for the two build days
+
+**Build (Must, plus the Shoulds the story needs):**
+- M1–M11 Musts;
+- call auction (D2);
+- broker orders, risk disclosure and contract notes;
+- segregated accounts and daily reconciliation;
+- simulated identity checks;
+- receipt lookup;
+- sandbox caps;
+- reports with filters;
+- evidence attachments;
+- cup scores and tasting notes on lots.
+
+**Cut unless every check above passes:**
+- the second commodity (tea or macadamia);
+- aggregate limits;
+- the compliance dashboard beyond the alert list and outcomes;
+- all Coulds: token view, direct sale, SMS preview, pledging.
+
+**Build days:**
+- **Sun Dec 6:** domain layer, every state machine, every rule test, seed
+  data, the hero flow working through the API.
+- **Mon Dec 7:**
+  - all screens and labels;
+  - the end-to-end test;
+  - the backup recording, made with Playwright from the e2e run;
+  - DECISIONS.md finalized;
+  - the War Room dry run in the evening.
+
+---
+
+## G. Technical choices
+
+| Choice | Decision |
+|---|---|
+| App | Next.js (App Router) + TypeScript; API through route handlers |
+| Database | SQLite via better-sqlite3 behind a small storage port (D28), no ORM. Reset reloads `seed/seed.json`, in about 1 s |
+| Audit log | Append-only, enforced by SQLite triggers that reject UPDATE and DELETE on `audit_events`. Reset is the one exception, and it logs itself as event #1 |
+| Folders | `src/domain` (pure, no I/O), `src/adapters` (interfaces plus mocks, ~600 ms delay), `src/server` (services, permissions), `src/app` (UI) |
+| Tests | **Vitest** for each rule and state machine; **Playwright** for the hero-lot e2e |
+| Offline | Fonts and icons are bundled, and nothing is loaded from a CDN. Run with `npm run build && npm start`; needs Node 20+ |
+| Branding | Neutral interface. No UTribe styling on KDCM screens; footer reads "Concept demonstrator by UTribe" |
+
+---
+
+## H. Still needed from people (configuration, not code)
+
+| Item | From | Default until then |
+|---|---|---|
+| Investor compensation levy rate | Robert | 0.01%, labeled "rate to confirm" |
+| Go-ahead for the innovation layer (token view) | Chimezie | Not built |
+| Robusta grade names; Kefa's grades and schemes | Kefa | D6 placeholders |
+| Fee allocation (D12) | Clara or Kefa | As in D12 |
+
+---
+
+## I. Sign-offs and build decisions (added during the build)
+
+### Sign-offs, decided on Chimezie's delegation
+
+| Item | Decision | Why |
+|---|---|---|
+| D1–D4 | Adopted as written | Each fixes a contradiction that would otherwise break the run of show |
+| D12 fee allocation | Adopted | Mirrors common exchange practice; one config change if partners differ |
+| Levy rate | 0.01% placeholder, labeled "rate to confirm" on every fee line | Matches the CMA levy on Kenyan equities; replaced when Robert confirms |
+| Innovation layer (token view) | A Could. Built only after every Must and Should passes, off by default, never shown unless switched on in the room | Keeps the regulated story first; the PRD's risk table asks for exactly this |
+| Code reuse | This codebase is a demonstrator only; the real product will not inherit it | Choices below favor clarity and speed over production concerns |
+
+### D27 Failed settlement returns stock
+The inventory state machine gains `traded → available` ("settlement
+failed"). Without it, D14 can't return a failed trade's stock to the seller.
+
+### D28 Storage
+The domain reads and writes through a small `Store` interface
+(`src/domain/store.ts`). Tests use an in-memory store; the server uses SQLite.
+This replaces the PRD's "SQLite through an ORM". An ORM adds setup with no
+benefit for a throwaway demonstrator.
+
+### D29 Refusals are kept
+- A refused order is stored with status `rejected` and its reason, so it
+  appears in order history and the audit trail.
+- The server also logs every other refused command as an audit event.
+
+### D30 A listing reserves the whole inventory record
+A lot listed for fewer bags than it holds is still fully reserved until the
+listing ends. Nothing in the demo lists part of a lot.
+
+### D31 Robusta inspection also needs a cup score
+The KDCM quality inspection requires a cup score for both categories, in the
+style of a Q-Robusta score. This keeps one inspection scheme. Kefa's
+requirements may split it into two schemes later, as configuration.
+
+### D32 Funds holds
+- A bid holds `bid price × bags + buyer fees`.
+- When the auction clears at a lower uniform price, the order hold is
+  released and a trade hold is placed for the actual `buyerTotal`.
+- Payment confirmation captures the trade hold.
+
+### D33 Seed history is generated by the domain itself
+`seed/build.ts` replays four weekly sales (Sales 45–48, Nov 10 to Dec 1)
+through the real commands, then writes `seed/seed.json`. Every seeded record
+therefore obeys the same rules and has an audit trail, so traceability works
+for old lots as well as the hero lot. A second warehouse, Thika Bulk Stores,
+has a suspended licence, so rule 2 can be shown.

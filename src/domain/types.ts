@@ -1,0 +1,459 @@
+// Domain types. Pure data: no UI, database or adapter code lives in src/domain.
+
+export type ISODate = string; // ISO 8601 timestamp, UTC
+
+// ---------- Roles and participants ----------
+
+export const ROLES = [
+  "cooperative",
+  "warehouse",
+  "certifier",
+  "buyer",
+  "broker",
+  "bank",
+  "admin",
+  "compliance",
+  "public",
+] as const;
+export type Role = (typeof ROLES)[number];
+
+export type ParticipantStatus = "pending" | "approved" | "rejected" | "suspended";
+export type KycResult = "pass" | "fail" | "refer";
+
+export interface Participant {
+  id: string;
+  name: string;
+  regNo: string;
+  role: Role;
+  address: string;
+  contactName: string;
+  contactEmail: string;
+  region?: string;
+  status: ParticipantStatus;
+  statusReason?: string;
+  kyc?: { result: KycResult; ref: string; checkedAt: ISODate };
+}
+
+export interface User {
+  id: string;
+  name: string;
+  participantId: string;
+  role: Role;
+}
+
+/** Who is acting. Supplied by the server from the demo user picker. */
+export interface Actor {
+  userId: string;
+  participantId: string;
+  role: Role;
+}
+
+// ---------- Catalogue and configuration ----------
+
+export interface Commodity {
+  id: string;
+  name: string;
+  unit: string; // e.g. "50 kg bag"
+}
+
+export interface Grade {
+  code: string;
+  description: string;
+}
+
+export interface ProductCategory {
+  id: string;
+  commodityId: string;
+  name: string;
+  grades: Grade[];
+  version: number;
+}
+
+export interface QualityParameter {
+  id: string;
+  categoryIds: string[];
+  key: string; // e.g. "moisture_pct"
+  name: string;
+  type: "number" | "text";
+  unit?: string;
+  min?: number;
+  max?: number;
+}
+
+export type FieldType = "number" | "text" | "date";
+
+export interface SchemeField {
+  key: string;
+  label: string;
+  type: FieldType;
+  required: boolean;
+  /** Optional link to a quality parameter whose range validates this field. */
+  qualityParameterKey?: string;
+}
+
+export interface CertificationScheme {
+  id: string;
+  name: string;
+  body: string;
+  appliesToCategoryIds: string[];
+  fields: SchemeField[];
+  /** Fixed validity in days; null means the expiry comes from the certificate's `expiry_date` field. */
+  validityDays: number | null;
+  version: number;
+  active: boolean;
+}
+
+export type CertificationStatus = "pending" | "approved" | "rejected" | "info_requested" | "expired";
+
+export interface Evidence {
+  name: string;
+  ref: string; // document or image reference
+  kind: "document" | "image";
+}
+
+export interface StatusHistoryEntry<S extends string = string> {
+  status: S;
+  at: ISODate;
+  by: string; // user id
+  note?: string;
+}
+
+export interface CertificationRecord {
+  id: string;
+  lotId: string;
+  schemeId: string;
+  schemeVersion: number;
+  status: CertificationStatus;
+  results: Record<string, string | number>;
+  inspector: string;
+  evidence: Evidence[];
+  issuedAt?: ISODate;
+  expiresAt?: ISODate;
+  history: StatusHistoryEntry<CertificationStatus>[];
+}
+
+// ---------- Lots, warehouses, inventory, receipts ----------
+
+export interface CommodityLot {
+  id: string; // KD-xxxx
+  depositorId: string;
+  categoryId: string;
+  grade: string;
+  bags: number; // declared on delivery note
+  region: string;
+  factory: string;
+  cupScore?: number;
+  tastingNotes?: string;
+  deliveredAt: ISODate;
+  warehouseId: string; // where it was delivered
+}
+
+export interface Warehouse {
+  id: string;
+  operatorId: string;
+  name: string;
+  location: string;
+  capacityBags: number;
+  licenseStatus: "licensed" | "suspended" | "unlicensed";
+  licenseExpiry: ISODate;
+}
+
+export type InventoryState =
+  | "received"
+  | "in_certification"
+  | "available"
+  | "reserved"
+  | "pledged"
+  | "traded"
+  | "released"
+  | "rejected";
+
+export interface Movement {
+  at: ISODate;
+  type: string;
+  note: string;
+  by: string;
+}
+
+export interface InventoryRecord {
+  id: string;
+  lotId: string;
+  warehouseId: string;
+  ownerId: string;
+  location: string;
+  bags: number;
+  netKg: number;
+  moisturePct: number;
+  grade: string;
+  state: InventoryState;
+  parentId?: string; // set when split off by a partial trade
+  tradeId?: string;
+  movements: Movement[];
+}
+
+export type ReceiptStatus = "issued" | "encumbered" | "transferred" | "cancelled";
+
+export interface WarehouseReceipt {
+  id: string;
+  ref: string; // WR-KE-2026-xxxxxx
+  registryRef: string;
+  inventoryId: string;
+  lotId: string;
+  holderId: string;
+  bags: number;
+  status: ReceiptStatus;
+  encumbrance: { type: "listing" | "pledge"; id: string } | null;
+  parentReceiptId?: string;
+  history: StatusHistoryEntry<ReceiptStatus>[];
+}
+
+// ---------- Contracts ----------
+
+export type ContractStatus = "draft" | "submitted" | "approved" | "superseded";
+export type MatchingMode = "call" | "continuous";
+
+export interface ContractSpec {
+  id: string; // unique per version
+  contractId: string; // e.g. KDCM-COF-ARA-SPOT
+  version: number;
+  name: string;
+  status: ContractStatus;
+  commodityId: string;
+  categoryId: string;
+  permittedGrades: string[];
+  qualityCriteria: string; // free-text summary shown on screen
+  requiredSchemeIds: string[];
+  optionalSchemeIds: string[];
+  minBags: number;
+  maxBags: number;
+  lotUnit: string;
+  currency: "USD";
+  priceUnit: string;
+  priceStep: number;
+  deliveryCenters: string[];
+  deliveryTerms: string;
+  deliveryPeriodDays: number;
+  settlementType: "DvP";
+  settlementDays: number;
+  matchingMode: MatchingMode;
+  effectiveFrom?: ISODate;
+  approvedAt?: ISODate;
+  regulatorRef?: string;
+  changeNote?: string;
+  history: StatusHistoryEntry<ContractStatus>[];
+}
+
+// ---------- Listings, sessions, orders, trades ----------
+
+export type ListingStatus = "draft" | "pending_approval" | "published" | "filled" | "withdrawn" | "expired";
+
+export interface Listing {
+  id: string;
+  ref: string; // LS-2026-xxxxxx
+  lotId: string;
+  receiptId: string;
+  inventoryId: string;
+  contractSpecId: string;
+  contractId: string;
+  sellerId: string;
+  bags: number;
+  remainingBags: number;
+  reservePrice: number;
+  validUntil: ISODate;
+  status: ListingStatus;
+  statusReason?: string;
+  history: StatusHistoryEntry<ListingStatus>[];
+}
+
+export type SessionStatus = "closed" | "open" | "halted";
+
+export interface TradingSession {
+  id: string;
+  name: string; // "Sale 49"
+  contractId: string;
+  mode: MatchingMode;
+  status: SessionStatus;
+  openedAt?: ISODate;
+  closedAt?: ISODate;
+}
+
+export type OrderStatus = "open" | "partially_filled" | "filled" | "cancelled" | "rejected" | "expired";
+
+export interface Order {
+  id: string;
+  ref: string;
+  participantId: string; // the client on whose account the order trades
+  brokerId?: string;
+  placedBy: string; // user id
+  listingId: string;
+  sessionId?: string;
+  side: "buy" | "sell";
+  price: number;
+  bags: number;
+  filledBags: number;
+  status: OrderStatus;
+  rejectReason?: string;
+  holdId?: string;
+  placedAt: ISODate;
+  seq: number; // time priority tiebreaker
+}
+
+export interface FeeLine {
+  code: string;
+  label: string;
+  rate: number;
+  amount: number;
+  payer: "buyer" | "seller";
+  toConfirm?: boolean;
+}
+
+export interface Trade {
+  id: string;
+  ref: string; // TR-2026-xxxxxx
+  listingId: string;
+  lotId: string;
+  contractSpecId: string;
+  buyOrderId: string;
+  sellOrderId?: string;
+  buyerId: string;
+  sellerId: string;
+  brokerId?: string;
+  grade: string;
+  price: number;
+  bags: number;
+  value: number;
+  fees: FeeLine[];
+  buyerTotal: number;
+  sellerNet: number;
+  executedAt: ISODate;
+  inventoryId: string;
+  sandbox: boolean; // true for trades inside the sandbox test window
+}
+
+export type SettlementStatus = "pending" | "processing" | "settled" | "failed" | "disputed";
+
+export interface Settlement {
+  id: string;
+  tradeId: string;
+  status: SettlementStatus;
+  paymentStatus: "pending" | "confirmed";
+  deliveryStatus: "pending" | "confirmed";
+  deadline: ISODate;
+  bankRef?: string;
+  releaseRef?: string;
+  settledAt?: ISODate;
+  payoutUsd: number;
+  payoutKes: number;
+  fxRate: number;
+  disputeNote?: string;
+  history: StatusHistoryEntry<SettlementStatus>[];
+}
+
+// ---------- Money ----------
+
+export interface Account {
+  id: string;
+  participantId: string;
+  currency: "USD";
+  balance: number;
+  held: number;
+  segregated: boolean;
+}
+
+export interface AccountEntry {
+  id: string;
+  accountId: string;
+  at: ISODate;
+  amount: number; // + credit, - debit
+  type: "opening" | "trade_debit" | "trade_credit" | "fee" | "deposit";
+  ref: string;
+}
+
+export interface FundsHold {
+  id: string;
+  accountId: string;
+  orderId?: string; // hold for an open bid
+  tradeId?: string; // hold for a trade awaiting payment
+  amount: number;
+  status: "active" | "released" | "captured";
+}
+
+// ---------- Risk and compliance ----------
+
+export type LimitType = "max_order_value" | "position_bags";
+
+export interface TradingLimit {
+  id: string;
+  participantId: string;
+  type: LimitType;
+  value: number;
+  commodityId?: string;
+}
+
+export type AlertRule = "self_trade" | "price_deviation" | "limit_breach" | "settlement_failed";
+
+export interface SurveillanceAlert {
+  id: string;
+  rule: AlertRule;
+  participantId: string;
+  orderId?: string;
+  tradeId?: string;
+  severity: "low" | "medium" | "high";
+  status: "open" | "closed";
+  detail: string;
+  outcome?: string;
+  raisedAt: ISODate;
+}
+
+export interface BrokerClient {
+  id: string;
+  brokerId: string;
+  clientId: string;
+  riskDisclosureAckAt?: ISODate;
+}
+
+// ---------- Configuration ----------
+
+export interface FeeRule {
+  code: string;
+  label: string;
+  rate: number; // fraction of trade value, e.g. 0.003
+  payer: "buyer" | "seller" | "both";
+  brokeredOnly?: boolean;
+  toConfirm?: boolean;
+}
+
+export interface SandboxConfig {
+  maxTransactionUsd: number;
+  aggregateCapUsd: number;
+  maxActiveParticipants: number;
+  maxActiveListings: number;
+  openContractIds: string[];
+  testStart: ISODate; // trades on or after this count toward the aggregate cap
+  killSwitch: boolean;
+  innovationLayer: boolean;
+}
+
+export interface MarketConfig {
+  clock: ISODate; // demo clock
+  fxUsdKes: number;
+  holidays: string[]; // YYYY-MM-DD, Kenyan calendar
+  fees: FeeRule[];
+  priceDeviationPct: number; // alert if a bid is this far from the last price
+  sandbox: SandboxConfig;
+}
+
+// ---------- Audit ----------
+
+export interface AuditEvent {
+  seq: number;
+  at: ISODate;
+  actorId: string;
+  role: Role | "system";
+  action: string;
+  entity: string;
+  entityId: string;
+  before: unknown;
+  after: unknown;
+  note?: string;
+}
