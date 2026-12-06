@@ -67,6 +67,16 @@ Click **Reset demo** (top right). It puts everything back to the starting
 state in well under a second: the demo clock reads **Tue Dec 8, 2026 09:00
 EAT**, KD-0412 is waiting at the warehouse, and Sale 49 is open.
 
+### Membership onboarding
+
+**Membership** (in the site menu, or `/membership`) shows the six membership
+types, from producer member to settlement bank, each with its scope,
+requirements and illustrative fees. Each type has an online application:
+organization, people, settlement account, documents, declarations, review.
+**Fill with sample** completes it as that type's demo persona, except the
+declarations, which are ticked by hand. Applications are **not stored**: they
+live in the browser tab, and the checks on submit are simulated.
+
 ### Switching roles
 
 There is no login. Choose a demo user from the picker in the top bar; their
@@ -129,7 +139,9 @@ npm run e2e
 ```
 
 It resets the demo and plays every step through the real screens, then prints
-`PASS: hero-lot run of show`. To remake the backup recording, start the app
+`PASS: hero-lot run of show`. `npm run e2e:membership` checks the membership
+application for all six types, including the refusals (missing fields, net
+worth below the minimum, ownership not adding up to 100%). To remake the backup recording, start the app
 with the normal delay (`npm start`), then run `npm run e2e:record`. The video
 is written to `e2e/recordings/`.
 

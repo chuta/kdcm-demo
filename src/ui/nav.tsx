@@ -16,6 +16,7 @@ const LINKS: [string, string, string?][] = [
   ["/market", "Public market data"],
   ["/reports", "Reports"],
   ["/audit", "Audit log"],
+  ["/membership", "Membership"],
 ];
 
 export function NavLinks({ role }: { role?: string }) {

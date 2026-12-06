@@ -36,6 +36,10 @@ export default async function Home() {
         Pick a demo user in the top bar to act as that participant. Every action is checked on the server against the user&apos;s role and status, so a blocked action
         really is blocked. Use <b>Reset demo</b> between rehearsals.
       </Note>
+      <Note>
+        How participants join: the <Link href="/membership" className="font-medium underline">membership pages</Link> show the six membership types and an
+        application for each, with a sample for every demo persona. Applications there are not stored.
+      </Note>
       <Card title="The hero-lot journey">
         <ol className="divide-y divide-stone-100">
           {steps.map((st) => (

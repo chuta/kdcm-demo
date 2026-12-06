@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { marketData } from "@/domain/queries";
 import { store } from "@/server/market";
+import { DemoBanner, SiteFooter, SiteNav } from "@/ui/site";
 
 // Public landing page: welcomes visitors and leads into the demonstrator (/start).
 // All figures are read live from the demo market. Images are local screenshots of the app.
@@ -20,31 +21,12 @@ export default function Landing() {
 
   return (
     <div className="bg-white text-stone-900">
-      <div className="bg-amber-300 px-4 py-1 text-center text-xs font-semibold text-amber-950" data-testid="demo-banner">
-        Demo environment: illustrative data · Test environment · Not approved for live trading
-      </div>
+      <DemoBanner />
 
       {/* Hero */}
       <section className="relative isolate overflow-hidden bg-[#0a2a1f] text-white">
         <HeroBackdrop />
-        <nav className="relative z-10 mx-auto flex max-w-[1320px] items-center gap-8 px-6 py-5 lg:px-10">
-          <Link href="/" className="flex items-center gap-3">
-            <Logo />
-            <span className="leading-tight">
-              <span className="block text-lg font-bold tracking-tight">KDCM</span>
-              <span className="hidden text-[11px] text-emerald-100/70 sm:block">Kenya Digital Commodity Exchange Market</span>
-            </span>
-          </Link>
-          <div className="ml-auto hidden items-center gap-7 text-sm text-emerald-50/80 md:flex">
-            <a href="#how" className="hover:text-white">How it works</a>
-            <a href="#products" className="hover:text-white">Products</a>
-            <a href="#participants" className="hover:text-white">Participants</a>
-            <Link href="/market" className="hover:text-white">Market data</Link>
-          </div>
-          <Link href="/start" className="ml-auto whitespace-nowrap rounded-full border border-white/25 px-4 py-2 text-sm font-medium hover:bg-white/10 md:ml-0">
-            Access KDCM
-          </Link>
-        </nav>
+        <SiteNav home />
 
         <div className="relative z-10 mx-auto grid max-w-[1320px] items-center gap-14 px-6 pb-28 pt-10 lg:grid-cols-12 lg:px-10 lg:pb-36 lg:pt-16">
           <div className="lg:col-span-5">
@@ -196,7 +178,12 @@ export default function Landing() {
       {/* Participants */}
       <section id="participants" className="scroll-mt-6 bg-white">
         <div className="mx-auto max-w-[1320px] px-6 py-24 lg:px-10">
-          <SectionHead eyebrow="Participants" title="One market, every role" text="Each participant has its own workspace, and every action is checked against its role and status." />
+          <div className="flex flex-wrap items-end justify-between gap-6">
+            <SectionHead eyebrow="Participants" title="One market, every role" text="Each participant has its own workspace, and every action is checked against its role and status." />
+            <Link href="/membership" data-testid="landing-membership" className="inline-flex items-center gap-2 rounded-full bg-emerald-800 px-6 py-3 text-sm font-semibold text-white hover:bg-emerald-900">
+              Become a member <span aria-hidden>→</span>
+            </Link>
+          </div>
           <div className="mt-14 grid gap-px overflow-hidden rounded-2xl border border-stone-200 bg-stone-200 sm:grid-cols-2 lg:grid-cols-4">
             {[
               ["leaf", "Producers and cooperatives", "List certified lots, set reserve prices and follow every payout."],
@@ -232,32 +219,8 @@ export default function Landing() {
         </div>
       </section>
 
-      <footer className="bg-[#071d16] text-emerald-50/60">
-        <div className="mx-auto flex max-w-[1320px] flex-col gap-6 px-6 py-12 text-sm md:flex-row md:items-start lg:px-10">
-          <div className="flex items-center gap-3">
-            <Logo />
-            <span className="leading-tight">
-              <span className="block font-semibold text-white">KDCM</span>
-              <span className="block text-xs">Kenya Digital Commodity Exchange Market (working name)</span>
-            </span>
-          </div>
-          <p className="max-w-xl text-xs leading-relaxed md:ml-auto">
-            A concept demonstrator. All organizations, people and figures are invented or illustrative, and nothing here is approved for live
-            trading. Concept demonstrator by UTribe.
-          </p>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
-  );
-}
-
-function Logo() {
-  return (
-    <svg viewBox="0 0 40 40" className="h-10 w-10 shrink-0" aria-hidden>
-      <rect width="40" height="40" rx="11" fill="#047857" />
-      <ellipse cx="20" cy="20" rx="9" ry="12.5" transform="rotate(35 20 20)" fill="#fcd34d" />
-      <path d="M14.5 27.5c4-3 3-9 0-11.5M14.5 16c3.5-4 9-4.5 11-1.5" transform="rotate(8 20 20)" fill="none" stroke="#047857" strokeWidth="2.2" strokeLinecap="round" />
-    </svg>
   );
 }
 

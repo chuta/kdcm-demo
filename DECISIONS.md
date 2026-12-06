@@ -491,3 +491,23 @@ any change.
   line, and has no other UTribe branding.
 - The name shown is "Kenya Digital Commodity Exchange Market", as asked; the
   app's top bar now uses the same name.
+
+### D39 Membership onboarding (demo only, nothing stored)
+- `/membership` lists six membership types, one for each participant role in
+  the demo: producer (PM), trading (TM), broker (BM), warehouse service
+  provider (WSP), certification service provider (CSP) and settlement bank
+  (SB). Clients of brokers and exchange staff are explained, not applied for.
+- Modelled on the structure of an established exchange's membership programme:
+  each type has a scope, requirements, documents, a processing fee, admission
+  and annual fees, a review period, then training and a member ID.
+- `/membership/apply` is a seven-step application: type, organization, people,
+  settlement account (not for banks), documents, declarations, review.
+  Validation runs on each step and enforces formats (KRA PIN, phone, ID,
+  SWIFT) and rules: minimum net worth (TM, BM), two signatories, ownership of
+  100%, a settlement account in the registered name, and a signer who is a
+  signatory.
+- The application lives in the browser only. Nothing is written to the
+  database; files are never uploaded; the checks on submit (registry, KRA,
+  identity, sanctions, regulator licence, settlement account) are simulated.
+- Fees and thresholds are illustrative. Regulators are named only to show
+  which check each type needs; no real licence numbers are used.
