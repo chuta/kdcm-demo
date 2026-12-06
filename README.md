@@ -58,8 +58,8 @@ rm -rf node_modules .next
 npm install
 ```
 
-The app is tested on Node 20.18 and Node 22. Node 22 (the version in
-`.nvmrc`) is recommended.
+Use Node 22 (the version in `.nvmrc` and `package.json`). Node 20.18 also
+works locally; npm only prints a warning.
 
 ### Before every rehearsal and before the meeting
 
@@ -149,11 +149,30 @@ The product images on the landing page (`public/landing/`) are screenshots of
 the app. To remake them after a screen changes, run `npm run e2e` (so KD-0412
 is traded and settled), then `node e2e/landing-shots.mjs`.
 
+## Deploying to Vercel
+
+Import the GitHub repository in Vercel and deploy with the default settings
+(framework: Next.js). `package.json` pins Node 22, which the database library
+needs: newer Node versions cannot build it.
+
+On Vercel the demo keeps its database in the server's temporary folder, so
+treat a Vercel link as a **preview to share, not the venue for the live
+demo**:
+
+- The demo resets itself whenever Vercel starts a fresh server, for example
+  after a quiet spell.
+- If Vercel runs more than one server at once, each has its own copy of the
+  demo, so a change can seem to disappear on the next page.
+- Anyone with the link can act as any demo user and press Reset.
+
+For the meeting, run it on the laptop as described above.
+
 ## Settings
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `KDCM_ADAPTER_DELAY_MS` | `600` | How long each simulated external system takes to answer |
+| `KDCM_DATA_DIR` | `data/` (on Vercel: the temp folder) | Where the SQLite database file is kept |
 
 Certification schemes, contract specifications and sandbox caps can be changed
 in the app, under the **Exchange admin** tabs. Fees, the levy rate and Kenyan

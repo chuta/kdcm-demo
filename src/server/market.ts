@@ -1,7 +1,8 @@
 // Server-side application service: one store, the adapters, and the command dispatcher.
 // Screens never contain business rules; they send commands here.
 import "server-only";
-import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { mockAdapters, type Adapters } from "../adapters";
 import { Ctx } from "../domain/context";
@@ -20,15 +21,19 @@ import * as warehouse from "../domain/commands/warehouse";
 import { reconcile } from "../domain/queries";
 import { SqliteStore } from "./sqliteStore";
 
-const DATA_DIR = path.join(process.cwd(), "data");
+import seedJson from "../../seed/seed.json";
+
+// Where the SQLite file lives. Locally: data/ in the project. On hosts whose project folder is
+// read-only (Vercel and other serverless platforms), the system temp folder. KDCM_DATA_DIR overrides.
+const DATA_DIR = process.env.KDCM_DATA_DIR ?? (process.env.VERCEL ? path.join(os.tmpdir(), "kdcm") : path.join(process.cwd(), "data"));
 const DB_PATH = path.join(DATA_DIR, "kdcm.db");
-const SEED_PATH = path.join(process.cwd(), "seed", "seed.json");
 
 type G = typeof globalThis & { __kdcm?: { store: SqliteStore; adapters: Adapters } };
 const g = globalThis as G;
 
+// The seed is bundled into the server code, so no host has to ship seed/seed.json as a file.
 function loadSeed(): Snapshot {
-  return JSON.parse(readFileSync(SEED_PATH, "utf8"));
+  return structuredClone(seedJson) as unknown as Snapshot;
 }
 
 export function market() {

@@ -511,3 +511,15 @@ any change.
   identity, sanctions, regulator licence, settlement account) are simulated.
 - Fees and thresholds are illustrative. Regulators are named only to show
   which check each type needs; no real licence numbers are used.
+
+### D40 Hosting on Vercel
+- `package.json` pins Node `22.x`. With an open range, Vercel picked Node 26,
+  which better-sqlite3 11 cannot build against.
+- On Vercel (`VERCEL` is set) the database lives in the temp folder, since the
+  project folder is read-only; `KDCM_DATA_DIR` overrides the location
+  anywhere. The seed is imported into the server bundle instead of read from
+  disk, so it is always deployed.
+- A Vercel deployment is for previews only: each server instance has its own
+  copy of the demo, which resets on a cold start. The live demo runs locally.
+  A shared hosted database would remove this limit if a public link is ever
+  needed for the full run of show.
