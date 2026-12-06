@@ -41,6 +41,26 @@ nothing from the internet.
 
 On later runs, if nothing has changed, `npm start` skips the build.
 
+### If it fails with `ERR_REQUIRE_ESM`
+
+This came from an older install. Pull the latest code, then reinstall from
+scratch so npm picks up the fixed dependency:
+
+```bash
+git pull
+```
+
+```bash
+rm -rf node_modules .next
+```
+
+```bash
+npm install
+```
+
+The app is tested on Node 20.18 and Node 22. Node 22 (the version in
+`.nvmrc`) is recommended.
+
 ### Before every rehearsal and before the meeting
 
 Click **Reset demo** (top right). It puts everything back to the starting

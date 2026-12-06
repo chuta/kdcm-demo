@@ -37,6 +37,11 @@
     "server-only": "^0.0.1"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=20.9"
+  },
+  "overrides": {
+    "@tailwindcss/node": {
+      "magic-string": "^0.30.21"
+    }
   }
 }
