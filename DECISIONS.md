@@ -582,3 +582,13 @@ any change.
   "partly": suspicious-transaction reporting to the FRC and data protection.
 - The summaries are plain language for discussion and are labelled "to be
   confirmed with counsel".
+
+### D45 Menus on phones
+- Below the `md` breakpoint (768 px) both headers collapse into a hamburger
+  menu. The public site's menu lists its sections and the public exchange
+  pages. The app's menu holds the demo-user picker, the demo clock, Reset demo
+  and every screen; the header keeps the clock and any kill-switch badge in
+  view.
+- The menu closes on navigation, on a link tap, on Escape and on the close
+  button. It renders its contents only while open, so the desktop controls
+  keep their single test IDs.

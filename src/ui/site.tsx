@@ -1,6 +1,7 @@
 // Shared pieces of the public site (landing and membership pages).
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { MobileMenu } from "./mobileMenu";
 
 export function DemoBanner() {
   return (
@@ -24,7 +25,7 @@ export function Logo() {
 export function SiteNav({ home }: { home?: boolean }) {
   const a = (hash: string) => (home ? hash : `/${hash}`);
   return (
-    <nav className="relative z-10 mx-auto flex max-w-[1320px] items-center gap-8 px-6 py-5 lg:px-10">
+    <nav className="relative z-30 mx-auto flex max-w-[1320px] items-center gap-8 px-6 py-5 lg:px-10">
       <Link href="/" className="flex items-center gap-3">
         <Logo />
         <span className="leading-tight">
@@ -41,6 +42,21 @@ export function SiteNav({ home }: { home?: boolean }) {
       <Link href="/start" className="ml-auto whitespace-nowrap rounded-full border border-white/25 px-4 py-2 text-sm font-medium hover:bg-white/10 md:ml-0">
         Access KDCM
       </Link>
+      <MobileMenu buttonClassName="-mr-2 text-white hover:bg-white/10" panelClassName="border-t border-white/10 bg-[#0a2a1f] px-6 pb-3 pt-1 text-white">
+        <ul className="divide-y divide-white/10 text-base" aria-label="Site menu">
+          {[
+            [a("#how"), "How it works"],
+            [a("#products"), "Products"],
+            ["/membership", "Membership"],
+            ["/market", "Market data"],
+            ["/notices", "Notices"],
+            ["/members", "Members register"],
+            ["/regulations", "Regulations in practice"],
+          ].map(([href, text]) => (
+            <li key={href}><Link href={href} className="block py-3 text-emerald-50/90 hover:text-white">{text}</Link></li>
+          ))}
+        </ul>
+      </MobileMenu>
     </nav>
   );
 }
