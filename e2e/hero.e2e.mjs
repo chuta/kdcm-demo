@@ -49,8 +49,11 @@ try {
   await page.getByTestId("ticker").first().waitFor();
   await shot("landing");
   await click("access-kdcm");
+  await page.getByTestId("preloader").waitFor();
+  if (!RECORD) await page.keyboard.press("Escape"); // any key skips the intro; the recording plays it in full
+  await page.getByTestId("preloader").waitFor({ state: "detached", timeout: 8000 });
   await page.waitForURL("**/start");
-  log("landing page leads into the demo");
+  log("Access KDCM plays the intro, then opens the demo");
   const r = await page.evaluate(() => fetch("/api/command", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "demo.reset" }) }).then((x) => x.json()));
   if (!r.ok || r.result.ms > 5000) throw new Error("Reset failed or slower than 5 s");
   log(`reset in ${r.result.ms} ms`);

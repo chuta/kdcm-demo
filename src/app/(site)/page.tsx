@@ -51,7 +51,7 @@ export default function Landing() {
               transparent marketplace: certified lots, electronic warehouse receipts and settlement where nobody pays or delivers alone.
             </p>
             <div className="mt-9 flex flex-wrap items-center gap-3">
-              <Link href="/start" data-testid="access-kdcm" className="group inline-flex items-center gap-2 rounded-full bg-amber-300 px-7 py-3.5 text-base font-semibold text-stone-950 shadow-lg shadow-amber-300/20 transition hover:bg-amber-200">
+              <Link href="/start?intro=1" data-testid="access-kdcm" className="group inline-flex items-center gap-2 rounded-full bg-amber-300 px-7 py-3.5 text-base font-semibold text-stone-950 shadow-lg shadow-amber-300/20 transition hover:bg-amber-200">
                 Access KDCM
                 <span aria-hidden className="transition group-hover:translate-x-0.5">→</span>
               </Link>
@@ -223,7 +223,7 @@ export default function Landing() {
             <h2 className="text-4xl font-semibold tracking-tight">See the market at work</h2>
             <p className="mt-4 text-lg text-emerald-50/80">Follow one certified lot from the warehouse to settlement, as every participant.</p>
           </div>
-          <Link href="/start" className="group inline-flex items-center gap-2 rounded-full bg-amber-300 px-7 py-3.5 text-base font-semibold text-stone-950 hover:bg-amber-200 md:ml-auto">
+          <Link href="/start?intro=1" className="group inline-flex items-center gap-2 rounded-full bg-amber-300 px-7 py-3.5 text-base font-semibold text-stone-950 hover:bg-amber-200 md:ml-auto">
             Access KDCM <span aria-hidden className="transition group-hover:translate-x-0.5">→</span>
           </Link>
         </div>

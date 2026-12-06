@@ -39,7 +39,7 @@ export function SiteNav({ home }: { home?: boolean }) {
         <Link href="/membership" className="hover:text-white">Membership</Link>
         <Link href="/market" className="hover:text-white">Market data</Link>
       </div>
-      <Link href="/start" className="ml-auto whitespace-nowrap rounded-full border border-white/25 px-4 py-2 text-sm font-medium hover:bg-white/10 md:ml-0">
+      <Link href="/start?intro=1" className="ml-auto whitespace-nowrap rounded-full border border-white/25 px-4 py-2 text-sm font-medium hover:bg-white/10 md:ml-0">
         Access KDCM
       </Link>
       <MobileMenu buttonClassName="-mr-2 text-white hover:bg-white/10" panelClassName="border-t border-white/10 bg-[#0a2a1f] px-6 pb-3 pt-1 text-white">

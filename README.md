@@ -35,7 +35,7 @@ npm run demo
 ```
 
 `npm run demo` builds the app and starts it. Then open
-**http://localhost:3000**: the landing page. **Access KDCM** opens the demo
+**http://localhost:3000**: the landing page. **Access KDCM** plays a short intro (click or press any key to skip), then opens the demo
 itself, starting with the presenter's map of the journey (`/start`). From here on no network is needed: the app loads
 nothing from the internet.
 

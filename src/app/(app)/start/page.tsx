@@ -1,9 +1,12 @@
 import Link from "next/link";
 import { store } from "@/server/market";
 import { Card, Note, Page, Status } from "@/ui/kit";
+import { Preloader } from "@/ui/preloader";
+import { marketBoard } from "@/domain/board";
 
 // The presenter's map of the demo: one lot, every role (PRD "Demo story").
-export default async function Home() {
+export default async function Home({ searchParams }: { searchParams: Promise<{ intro?: string }> }) {
+  const { intro } = await searchParams;
   const s = store();
   const lot = "KD-0412";
   const nyeri = s.get("participants", "org-nyeri")!;
@@ -33,7 +36,16 @@ export default async function Home() {
     { n: 13, role: "Public", href: "/regulations", title: "Regulations in practice", detail: "Each Kenyan rule, the control that enforces it, and the live evidence from what the room just watched.", done: false },
   ];
 
+  const introLines = [
+    "Connecting to the exchange",
+    `Loading ${s.list("lots").length} lots and ${s.list("receipts").length} warehouse receipts`,
+    `Syncing the market board: ${marketBoard(s).length} symbols, ${s.list("trades").length} trades`,
+    `Applying CMA sandbox rules for ${s.list("participants").filter((p) => p.status === "approved" && !["admin", "compliance"].includes(p.role)).length} members`,
+  ];
+
   return (
+    <>
+    {intro === "1" && <Preloader lines={introLines} />}
     <Page title="One lot, every participant" subtitle="Nyeri Highlands Coffee Cooperative sells certified lot KD-0412 (40 bags of AA) to East Africa Specialty Buyers Ltd.">
       <Note>
         Pick a demo user in the top bar to act as that participant. Every action is checked on the server against the user&apos;s role and status, so a blocked action
@@ -73,5 +85,6 @@ export default async function Home() {
         </div>
       </Card>
     </Page>
+    </>
   );
 }

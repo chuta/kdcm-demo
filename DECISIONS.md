@@ -592,3 +592,16 @@ any change.
 - The menu closes on navigation, on a link tap, on Escape and on the close
   button. It renders its contents only while open, so the desktop controls
   keep their single test IDs.
+
+### D46 "Access KDCM" intro
+- Every **Access KDCM** button (landing hero, header, closing band, phone
+  menu) opens `/start?intro=1`. The page renders underneath while a
+  full-screen intro plays for about 4 seconds: the logo spins in, a light
+  sweep crosses the screen, four status lines tick off with counts from the
+  live demo data, then the panel sweeps up to reveal the page.
+- Other ways to reach `/start` (the app menu, "See it in the demo") stay
+  instant. Click or any key skips the intro. The address becomes `/start`
+  once it ends, so a reload does not replay it.
+- With reduced motion requested, the intro is shorter (about 1.6 seconds) and
+  fades instead of sweeping. The browser test skips the intro; the backup
+  recording plays it.
