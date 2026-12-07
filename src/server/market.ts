@@ -9,6 +9,7 @@ import { Ctx } from "../domain/context";
 import { DomainError } from "../domain/errors";
 import type { Snapshot } from "../domain/store";
 import type { Actor, User } from "../domain/types";
+import * as cash from "../domain/commands/cash";
 import * as catalogue from "../domain/commands/catalogue";
 import * as certify from "../domain/commands/certify";
 import * as compliance from "../domain/commands/compliance";
@@ -163,6 +164,12 @@ const COMMANDS: Record<string, Handler> = {
       return r;
     };
   },
+
+  "funds.notifyDeposit": (c, a) => cash.notifyDeposit(c, { amount: Number(a.amount), clientId: a.clientId || undefined }),
+  "funds.creditDeposit": (c, a) => cash.creditDeposit(c, a.id),
+  "funds.requestWithdrawal": (c, a) => cash.requestWithdrawal(c, { amount: a.amount === undefined || a.amount === "" ? undefined : Number(a.amount), all: !!a.all, bankAccountId: a.bankAccountId }),
+  "funds.confirmWithdrawal": (c, a) => cash.confirmWithdrawal(c, { id: a.id, code: a.code }),
+  "funds.cancelWithdrawal": (c, a) => cash.cancelWithdrawal(c, a.id),
 
   "limits.set": (c, a) => compliance.setLimit(c, a.participantId, a.type, a.value === "" || a.value === null ? null : Number(a.value)),
   "alert.review": (c, a) => compliance.reviewAlert(c, a.id, a.outcome),

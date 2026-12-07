@@ -646,3 +646,29 @@ any change.
 - **Prefill: Maize** fills the form with illustrative figures loosely based on
   the East African maize standard; they are to be confirmed before any real
   use. The coffee run of show is unchanged; maize is an optional step 14.
+
+### D49 Funding a trading account, and withdrawals
+- The pre-trade funds check already existed: a bid needs price × bags plus
+  buyer fees within the available balance (balance less funds held), and an
+  accepted bid holds that amount. What was missing was the funding around it.
+- **Deposits.** Each buyer sees the exchange's segregated client-funds account
+  and a payment reference, its ID in the members register (for example
+  `KDCM-TM-001`). A demo button stands in for the bank transfer arriving; the
+  settlement bank matches the reference and credits the account. Every
+  movement is a ledger entry, so the bank's daily reconciliation still agrees.
+  Brokers see each client's reference; clients fund their own accounts.
+- **Funds on the bid form.** The available balance and the bags it covers at
+  the reserve price, fees included, with a link to add funds. A buyer with
+  nothing available sees "Fund your account to start bidding".
+- **Statement.** Deposits, trade payments, sale proceeds, refunds, fees and
+  withdrawals, with the balance after each.
+- **Withdrawals.** Withdraw all (the available balance less the fee, filled
+  in) or a partial amount, only to a bank account registered at admission.
+  The funds are held as soon as the request is made, so they cannot be bid at
+  the same time. A six-digit one-time code confirms the payout; a simulated
+  authenticator shows it in the demo. A wrong code is refused and counted; the
+  third cancels the request and releases the funds. Held funds can never be
+  withdrawn, and a suspended member cannot withdraw. The flat fee (US$15) is
+  illustrative and set in configuration. Withdrawing USD to a KES account
+  shows an indicative KES amount; the bank converts at its own rate.
+- All bank details are illustrative and labelled as not real.

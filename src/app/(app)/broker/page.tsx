@@ -4,6 +4,7 @@ import { dateTime, money } from "@/ui/format";
 import { Card, LotLink, Page, Status, Table, ViewingNote } from "@/ui/kit";
 import { CatalogueCard, type Filters } from "@/ui/catalogue";
 import { workspace } from "@/server/view";
+import { depositReference } from "@/domain/commands/cash";
 
 export default async function Broker({ searchParams }: { searchParams: Promise<Filters> }) {
   const f = await searchParams;
@@ -20,7 +21,7 @@ export default async function Broker({ searchParams }: { searchParams: Promise<F
       <ViewingNote isSelf={w.isSelf} viewingName={w.viewing.name} orgName={me.name} roleLabel={w.roleLabel} />
       <Card title="Authorized clients">
         <Table
-          head={["Client", "Status", "Risk disclosure", "Limits", "Available funds", ""]}
+          head={["Client", "Status", "Risk disclosure", "Limits", "Available funds", "Deposit reference", ""]}
           rows={clients.map((c) => {
             const p = s.get("participants", c.clientId)!;
             const acc = s.list("accounts").find((a) => a.participantId === c.clientId);
@@ -31,11 +32,12 @@ export default async function Broker({ searchParams }: { searchParams: Promise<F
               c.riskDisclosureAckAt ? <span key="r" className="text-sm">Acknowledged {dateTime(c.riskDisclosureAckAt)}</span> : <Status key="r" s="pending" />,
               limits.map((l) => (l.type === "max_order_value" ? `${money(l.value)} per order` : `${l.value} bags`)).join(", ") || "None",
               money(acc ? acc.balance - acc.held : 0),
+              <span key="ref" className="font-mono text-xs">{depositReference(s, c.clientId)}</span>,
               !c.riskDisclosureAckAt ? <ActionButton key="a" cmd="broker.acknowledge" args={{ brokerId: me.id, clientId: c.clientId }} label="Record acknowledgment" success="Risk disclosure acknowledged." testId={`ack-${c.clientId}`} /> : null,
             ];
           })}
         />
-        <p className="mt-2 text-xs text-stone-500">A client must acknowledge the terms and risk disclosure before its first order through the broker (Regulations 43 and 44). To bid, open a lot from the catalogue.</p>
+        <p className="mt-2 text-xs text-stone-500">A client must acknowledge the terms and risk disclosure before its first order through the broker (Regulations 43 and 44). To bid, open a lot from the catalogue. Clients fund their own segregated accounts by bank transfer, quoting their deposit reference.</p>
       </Card>
       <CatalogueCard s={s} f={f} action="/broker" />
       <Card title="Orders placed for clients">

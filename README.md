@@ -126,6 +126,23 @@ coffee story, or skip it; it is step 14 on the demo journey.
 
 Reset demo removes the maize again.
 
+### Funding and withdrawals (optional segment)
+
+Bids are accepted only up to a buyer's available funds, fees included; funds
+held for open bids and unsettled trades cannot be spent twice or withdrawn.
+
+1. As **Daniel** (buyer), the **Fund your account** card shows the
+   client-funds account and his reference, his member ID (`KDCM-TM-001`).
+   **Simulate an incoming transfer**.
+2. As **Esther** (settlement bank), **Incoming transfers** shows it; **Match
+   and credit**. Daniel's balance and statement update.
+3. On any lot, the bid form shows the available funds and how many bags they
+   cover at the reserve price.
+4. Back as Daniel, **Withdraw funds**: **Withdraw all** (the available balance
+   less the US$15 fee) or **Partial withdrawal**, to one of his registered bank
+   accounts. A one-time code from the simulated authenticator confirms it; a
+   wrong code is refused, and three cancel the request. The receipt follows.
+
 ### Switching roles
 
 There is no login. Choose a demo user from the picker in the top bar; their
@@ -160,7 +177,7 @@ browser test below.
 npm test
 ```
 
-66 unit tests: every rule, including price limits, buyer default and adding a commodity, state machine, the fee and matching engines, and
+72 unit tests: every rule, including price limits, buyer default, adding a commodity, deposits and withdrawals, state machine, the fee and matching engines, and
 the hero lot with exact numbers (the cooperative is paid KES 1,723,241.34).
 
 ```bash
@@ -191,7 +208,7 @@ npm run e2e
 It resets the demo and plays every step through the real screens, then prints
 `PASS: hero-lot run of show`. `npm run e2e:membership` checks the membership
 application for all six types, including the refusals (missing fields, net
-worth below the minimum, ownership not adding up to 100%). `npm run e2e:commodity` adds maize through the admin screens, approves its
+worth below the minimum, ownership not adding up to 100%). `npm run e2e:funds` checks deposits, the bank's matching, funds on the bid form and both kinds of withdrawal. `npm run e2e:commodity` adds maize through the admin screens, approves its
 contract, checks the board, and delivers and receives a maize lot. To remake the backup recording, start the app
 with the normal delay (`npm start`), then run `npm run e2e:record`. The video
 is written to `e2e/recordings/`.

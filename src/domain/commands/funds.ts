@@ -12,7 +12,7 @@ export function availableFunds(a: Account): number {
   return cents(a.balance - a.held);
 }
 
-export function placeHold(ctx: Ctx, participantId: string, amount: number, ref: { orderId?: string; tradeId?: string }): FundsHold {
+export function placeHold(ctx: Ctx, participantId: string, amount: number, ref: { orderId?: string; tradeId?: string; withdrawalId?: string }): FundsHold {
   const acc = accountOf(ctx, participantId);
   const hold: FundsHold = { id: ctx.id("hold"), accountId: acc.id, ...ref, amount: cents(amount), status: "active" };
   ctx.save("accounts", { ...acc, held: cents(acc.held + hold.amount) }, "account.hold_placed", `${hold.amount}`);
@@ -37,7 +37,7 @@ export function resizeHold(ctx: Ctx, holdId: string, amount: number): void {
   ctx.save("holds", { ...h, amount: next }, "hold.resized");
 }
 
-function entry(ctx: Ctx, acc: Account, amount: number, type: AccountEntry["type"], ref: string): void {
+export function entry(ctx: Ctx, acc: Account, amount: number, type: AccountEntry["type"], ref: string): void {
   ctx.save("accountEntries", { id: ctx.id("ae"), accountId: acc.id, at: ctx.now(), amount: cents(amount), type, ref }, "account.entry");
 }
 

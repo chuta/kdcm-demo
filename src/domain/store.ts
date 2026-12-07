@@ -2,9 +2,9 @@
 // InMemoryStore is used by tests; the server provides a SQLite implementation.
 import type {
   Account, AccountEntry, AuditEvent, BrokerClient, CertificationRecord, CertificationScheme, Commodity,
-  CommodityLot, ContractSpec, FundsHold, InventoryRecord, Listing, MarketConfig, Order, Participant,
+  CommodityLot, ContractSpec, Deposit, FundsHold, InventoryRecord, Listing, MarketConfig, Order, Participant,
   ProductCategory, QualityParameter, Settlement, SurveillanceAlert, Trade, TradingLimit, TradingSession,
-  User, Warehouse, WarehouseReceipt,
+  User, Warehouse, WarehouseReceipt, Withdrawal,
 } from "./types";
 
 export interface Collections {
@@ -31,12 +31,14 @@ export interface Collections {
   limits: TradingLimit;
   alerts: SurveillanceAlert;
   brokerClients: BrokerClient;
+  deposits: Deposit;
+  withdrawals: Withdrawal;
 }
 export type CollectionName = keyof Collections;
 export const COLLECTION_NAMES: CollectionName[] = [
   "participants", "users", "commodities", "categories", "qualityParameters", "schemes", "certifications",
   "lots", "warehouses", "inventory", "receipts", "contracts", "listings", "sessions", "orders", "trades",
-  "settlements", "accounts", "accountEntries", "holds", "limits", "alerts", "brokerClients",
+  "settlements", "accounts", "accountEntries", "holds", "limits", "alerts", "brokerClients", "deposits", "withdrawals",
 ];
 
 export interface Store {

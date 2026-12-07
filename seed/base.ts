@@ -2,7 +2,7 @@
 import { eatTime } from "../src/domain/clock";
 import type { Snapshot } from "../src/domain/store";
 import type {
-  Account, BrokerClient, CertificationScheme, Commodity, ContractSpec, MarketConfig, Participant, ProductCategory,
+  Account, BankAccountRef, BrokerClient, CertificationScheme, Commodity, ContractSpec, MarketConfig, Participant, ProductCategory,
   QualityParameter, User, Warehouse,
 } from "../src/domain/types";
 
@@ -258,6 +258,17 @@ export const contracts: ContractSpec[] = [
   },
 ];
 
+/** Members' own bank accounts, registered at admission. Illustrative; withdrawals go only to these (D49). */
+const BANK_ACCOUNTS: Record<string, BankAccountRef[] | undefined> = {
+  [IDS.easb]: [
+    { id: "ba-easb-usd", bank: "Highlands Settlement Bank", accountName: "East Africa Specialty Buyers Ltd", number: "····4417", currency: "USD" },
+    { id: "ba-easb-kes", bank: "Savannah Trust Bank", accountName: "East Africa Specialty Buyers Ltd", number: "····0982", currency: "KES" },
+  ],
+  [IDS.mombasa]: [{ id: "ba-mombasa-usd", bank: "Highlands Settlement Bank", accountName: "Mombasa Green Coffee Traders", number: "····2290", currency: "USD" }],
+  [IDS.sunrise]: [{ id: "ba-sunrise-usd", bank: "Savannah Trust Bank", accountName: "Sunrise Agro Traders", number: "····7731", currency: "USD" }],
+  [IDS.tana]: [{ id: "ba-tana-usd", bank: "Highlands Settlement Bank", accountName: "Tana Coffee Exporters Ltd", number: "····5108", currency: "USD" }],
+};
+
 /** Opening balances used while building history; reset to demo targets at the end. */
 export const accounts: Account[] = [IDS.nyeri, IDS.kiriti, IDS.ngare, IDS.tumaini, IDS.lakeBasin, IDS.easb, IDS.mombasa, IDS.sunrise, IDS.tana].map((pid) => ({
   id: "acc-" + pid.slice(4),
@@ -266,6 +277,7 @@ export const accounts: Account[] = [IDS.nyeri, IDS.kiriti, IDS.ngare, IDS.tumain
   balance: 0,
   held: 0,
   segregated: true,
+  bankAccounts: BANK_ACCOUNTS[pid],
 }));
 
 export const DEMO_BALANCES: Record<string, number> = { [IDS.easb]: 60000, [IDS.mombasa]: 40000, [IDS.sunrise]: 20000 };
@@ -286,6 +298,7 @@ export const config: MarketConfig = {
     { code: "broker", label: "Broker fee", rate: 0.01, payer: "buyer", brokeredOnly: true },
   ],
   priceDeviationPct: 0.15,
+  withdrawalFeeUsd: 15,
   sandbox: {
     maxTransactionUsd: 25000,
     aggregateCapUsd: 250000,
@@ -303,7 +316,7 @@ export function baseSnapshot(): Snapshot {
     collections: {
       participants, users, commodities, categories, qualityParameters, schemes, certifications: [], lots: [], warehouses,
       inventory: [], receipts: [], contracts, listings: [], sessions: [], orders: [], trades: [], settlements: [],
-      accounts, accountEntries: [], holds: [], limits: [], alerts: [], brokerClients,
+      accounts, accountEntries: [], holds: [], limits: [], alerts: [], brokerClients, deposits: [], withdrawals: [],
     },
     config,
     audit: [],

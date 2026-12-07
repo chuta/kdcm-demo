@@ -38,6 +38,15 @@ export default async function LotPage({ params }: { params: Promise<{ id: string
   const clients = user.role === "broker" ? s.list("brokerClients").filter((b) => b.brokerId === me.id) : [];
   const canBid = listing?.status === "published" && ["buyer", "broker"].includes(user.role);
   const band = contract ? priceBand(Ctx.system(s), contract, lot.grade) : undefined;
+  // D49: what the bidder can afford, so a refusal for funds is no surprise.
+  const fundsFor = (pid: string) => {
+    const a = s.list("accounts").find((x) => x.participantId === pid);
+    const avail = a ? Math.round((a.balance - a.held) * 100) / 100 : 0;
+    let bags = 0;
+    if (listing) for (let n = listing.remainingBags; n > 0; n--) if (computeFees(listing.reservePrice, n, cfg.fees, user.role === "broker").buyerTotal <= avail) { bags = n; break; }
+    return { avail, bags };
+  };
+  const bidders = user.role === "broker" ? clients.map((c) => ({ id: c.clientId, ...fundsFor(c.clientId) })) : [{ id: me.id, ...fundsFor(me.id) }];
   const hint = listing ? computeFees(listing.reservePrice, Math.min(10, listing.remainingBags), cfg.fees, user.role === "broker") : undefined;
 
   return (
@@ -101,6 +110,16 @@ export default async function LotPage({ params }: { params: Promise<{ id: string
                   { name: "bags", label: "Bags", type: "number", defaultValue: listing.remainingBags, width: "90px" },
                 ]}
               />
+              <div className="mt-2 rounded border border-stone-200 bg-white px-3 py-2 text-xs text-stone-700" data-testid="bid-funds">
+                {bidders.map((b) => (
+                  <div key={b.id}>
+                    {user.role === "broker" && <b>{name(b.id)}: </b>}
+                    Available to bid <b>{money(b.avail)}</b>.{" "}
+                    {b.bags > 0 ? <>At the reserve of {money(listing.reservePrice)} a bag, that covers up to <b>{b.bags} bags</b> including fees.</> : <>Not enough for one bag at the reserve of {money(listing.reservePrice)}.</>}
+                    {user.role === "buyer" && <> <Link href="/buyer#fund" className="text-emerald-800 underline">Add funds</Link></>}
+                  </div>
+                ))}
+              </div>
               {hint && <p className="mt-2 text-xs text-stone-500">Buyer fees from configuration: {hint.lines.filter((l) => l.payer === "buyer").map((l) => `${l.label} ${+(l.rate * 100).toFixed(3)}%${l.toConfirm ? " (rate to confirm)" : ""}`).join(", ")}. Funds are checked at the settlement bank <Sim />.</p>}
             </div>
           )}

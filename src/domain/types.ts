@@ -358,6 +358,15 @@ export interface Settlement {
 
 // ---------- Money ----------
 
+/** A member's own bank account, registered at admission; withdrawals go only to these (D49). */
+export interface BankAccountRef {
+  id: string;
+  bank: string;
+  accountName: string;
+  number: string; // masked, e.g. ····4417
+  currency: "USD" | "KES";
+}
+
 export interface Account {
   id: string;
   participantId: string;
@@ -365,6 +374,42 @@ export interface Account {
   balance: number;
   held: number;
   segregated: boolean;
+  bankAccounts?: BankAccountRef[];
+}
+
+/** An incoming transfer to the segregated client-funds account, matched by the member's reference (D49). */
+export interface Deposit {
+  id: string;
+  ref: string; // DP-2026-000001
+  accountId: string;
+  participantId: string;
+  amount: number;
+  reference: string; // what the payer quoted: the member ID
+  payer: string;
+  status: "incoming" | "credited";
+  receivedAt: ISODate;
+  creditedAt?: ISODate;
+}
+
+/** A withdrawal of available funds to a registered bank account, confirmed with a one-time code (D49). */
+export interface Withdrawal {
+  id: string;
+  ref: string; // WD-2026-000001
+  accountId: string;
+  participantId: string;
+  amount: number; // paid to the bank account
+  fee: number;
+  total: number; // amount + fee, taken from the balance
+  bankAccountId: string;
+  status: "awaiting_code" | "completed" | "cancelled";
+  code: string; // simulated one-time code
+  attempts: number;
+  holdId: string;
+  requestedBy: string;
+  requestedAt: ISODate;
+  completedAt?: ISODate;
+  bankRef?: string;
+  cancelReason?: string;
 }
 
 export interface AccountEntry {
@@ -372,7 +417,7 @@ export interface AccountEntry {
   accountId: string;
   at: ISODate;
   amount: number; // + credit, - debit
-  type: "opening" | "trade_debit" | "trade_credit" | "fee" | "deposit";
+  type: "opening" | "trade_debit" | "trade_credit" | "fee" | "deposit" | "withdrawal";
   ref: string;
 }
 
@@ -381,6 +426,7 @@ export interface FundsHold {
   accountId: string;
   orderId?: string; // hold for an open bid
   tradeId?: string; // hold for a trade awaiting payment
+  withdrawalId?: string; // hold for a withdrawal awaiting its code
   amount: number;
   status: "active" | "released" | "captured";
 }
@@ -447,6 +493,7 @@ export interface MarketConfig {
   holidays: string[]; // YYYY-MM-DD, Kenyan calendar
   fees: FeeRule[];
   priceDeviationPct: number; // alert if a bid is this far from the last price
+  withdrawalFeeUsd?: number; // flat fee per withdrawal (illustrative), D49
   sandbox: SandboxConfig;
 }
 

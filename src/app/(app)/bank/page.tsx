@@ -10,6 +10,9 @@ export default async function Bank() {
   const name = (id: string) => s.get("participants", id)?.name ?? id;
   const due = s.list("settlements").filter((st) => st.paymentStatus === "pending" && ["pending", "processing"].includes(st.status));
   const accounts = s.list("accounts");
+  const deposits = s.list("deposits").sort((a, b) => (a.status === b.status ? b.ref.localeCompare(a.ref) : a.status === "incoming" ? -1 : 1)).slice(0, 10);
+  const withdrawals = s.list("withdrawals").filter((x) => x.status === "completed").sort((a, b) => b.ref.localeCompare(a.ref)).slice(0, 10);
+  const bankAccount = (pid: string, id: string) => accounts.find((a) => a.participantId === pid)?.bankAccounts?.find((b) => b.id === id);
   const lastRecon = s.listAudit().filter((e) => e.action === "bank.reconciliation_run").at(-1);
   const recon = lastRecon?.after as ReconciliationResult | undefined;
 
@@ -26,6 +29,21 @@ export default async function Bank() {
           })}
         />
         <p className="mt-2 text-xs text-stone-500">A trade settles only when the payment and the warehouse release are both confirmed. Confirming one leg alone moves it to processing.</p>
+      </Card>
+      <Card title="Incoming transfers to the client-funds account" sim="Payment rails">
+        <Table
+          empty="No transfers."
+          head={["Transfer", "From", "Reference quoted", "Amount", "Received", "Status", ""]}
+          rows={deposits.map((d) => [d.ref, d.payer, <span key="r" className="font-mono">{d.reference}</span>, money(d.amount), dateTime(d.receivedAt), <Status key="s" s={d.status === "incoming" ? "to match" : "credited"} tone={d.status === "incoming" ? "amber" : "green"} />, d.status === "incoming" ? <ActionButton key="a" cmd="funds.creditDeposit" args={{ id: d.id }} label="Match and credit" kind="primary" success={`${d.ref} credited to ${d.payer}.`} testId={`credit-${d.ref}`} /> : null])}
+        />
+        <p className="mt-2 text-xs text-stone-500">A transfer is matched by the member ID quoted as its reference, then credited to that member&apos;s segregated account.</p>
+      </Card>
+      <Card title="Withdrawals paid">
+        <Table
+          empty="No withdrawals."
+          head={["Withdrawal", "Member", "Paid", "Fee", "To account", "Bank reference", "Completed"]}
+          rows={withdrawals.map((x) => { const b = bankAccount(x.participantId, x.bankAccountId); return [x.ref, name(x.participantId), money(x.amount), money(x.fee), b ? `${b.bank} ${b.number}` : x.bankAccountId, <span key="r" className="font-mono text-xs">{x.bankRef}</span>, dateTime(x.completedAt!)]; })}
+        />
       </Card>
       <Card title="Segregated client accounts">
         <Table
