@@ -84,11 +84,16 @@ export default function Membership() {
                   <div><dt className="text-xs text-stone-500">Admission fee</dt><dd className="num font-semibold">{kes(t.fees.admission)}</dd></div>
                   <div><dt className="text-xs text-stone-500">Annual renewal</dt><dd className="num font-semibold">{kes(t.fees.annual)}</dd></div>
                 </dl>
-                <div className="mt-auto flex items-center justify-between pt-6">
+                <div className="mt-auto pt-6">
                   <span className="text-xs text-stone-500">In the demo: {t.persona.user}, {t.persona.title}</span>
-                  <Link href={`/membership/apply?type=${t.id}`} data-testid={`apply-${t.id}`} className="inline-flex items-center gap-1.5 rounded-full bg-emerald-800 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-900">
-                    Apply <span aria-hidden>→</span>
-                  </Link>
+                  <div className="mt-3 flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
+                    <Link href={`/membership/apply?type=${t.id}&prefill=1`} data-testid={`prefill-${t.id}`} className="text-sm font-semibold text-violet-700 hover:text-violet-900" title={`Open the application filled in as ${t.persona.user}`}>
+                      Try with sample data
+                    </Link>
+                    <Link href={`/membership/apply?type=${t.id}`} data-testid={`apply-${t.id}`} className="inline-flex items-center gap-1.5 rounded-full bg-emerald-800 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-900">
+                      Apply <span aria-hidden>→</span>
+                    </Link>
+                  </div>
                 </div>
               </article>
             ))}

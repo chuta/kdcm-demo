@@ -164,18 +164,43 @@ function declarations(t: MemberType) {
   return list;
 }
 
+// ---------------------------------------------------------------- sample data
+
+function stepsFor(t: MemberType | undefined): StepId[] {
+  return ["type", "organization", "people", ...(t?.id === "bank" ? [] : (["banking"] as StepId[])), "documents", "declarations", "review"];
+}
+
+/** A complete, valid application for the type's demo persona (D47). Declarations are ticked too. */
+function sampleApp(t: MemberType): App {
+  const s = t.persona.sample;
+  return {
+    values: { ...s.values },
+    contact: { ...s.contact },
+    signatories: s.signatories.map((p) => ({ ...p })),
+    owners: s.owners.map((o) => ({ ...o })),
+    users: s.users.map((u) => ({ ...u })),
+    banking: { ...SAMPLE_BANKING, accountName: String(s.values.legalName) },
+    docs: Object.fromEntries(t.docs.filter((d) => d.required).map((d) => [d.id, sampleFile(t, d.id)])),
+    decl: Object.fromEntries(declarations(t).map((d) => [d.id, true])),
+    signer: s.signatories[0]?.name ?? "",
+  };
+}
+
 // ---------------------------------------------------------------- the wizard
 
-export function ApplyWizard({ initialType, dates }: { initialType?: string; dates: { today: string; review: string; decision: string } }) {
-  const [typeId, setTypeId] = useState<string | undefined>(memberType(initialType)?.id);
-  const [app, setApp] = useState<App>(blank);
-  const [stepIx, setStepIx] = useState(memberType(initialType) ? 1 : 0);
-  const [reached, setReached] = useState(memberType(initialType) ? 1 : 0);
+export function ApplyWizard({ initialType, initialPrefill, dates }: { initialType?: string; initialPrefill?: boolean; dates: { today: string; review: string; decision: string } }) {
+  const initial = memberType(initialType);
+  const startPrefilled = !!initial && !!initialPrefill;
+  const [typeId, setTypeId] = useState<string | undefined>(initial?.id);
+  const [app, setApp] = useState<App>(() => (startPrefilled ? sampleApp(initial!) : blank()));
+  const [prefilled, setPrefilled] = useState(startPrefilled);
+  const [stepIx, setStepIx] = useState(initial ? 1 : 0);
+  const [reached, setReached] = useState(startPrefilled ? stepsFor(initial).length - 1 : initial ? 1 : 0);
   const [tried, setTried] = useState(false);
   const [phase, setPhase] = useState<"form" | "checking" | "done">("form");
   const [reference, setReference] = useState("");
   const t = memberType(typeId);
-  const steps: StepId[] = useMemo(() => ["type", "organization", "people", ...(t?.id === "bank" ? [] : (["banking"] as StepId[])), "documents", "declarations", "review"], [t?.id]);
+  const steps: StepId[] = useMemo(() => stepsFor(t), [t]);
   const step = steps[stepIx];
   const errors = useMemo(() => validate(step, t, app), [step, t, app]);
   const shown = tried ? errors : {};
@@ -200,23 +225,24 @@ export function ApplyWizard({ initialType, dates }: { initialType?: string; date
     // Keep what applies to every type; drop what was specific to the old one.
     setApp((a) => ({ ...a, values: Object.fromEntries(Object.entries(a.values).filter(([k]) => COMMON_FIELDS.some((f) => f.key === k))), docs: {}, decl: {}, users: a.users.map((u) => ({ ...u, role: "" })) }));
     setReached(0);
+    setPrefilled(false);
   };
-  const fillSample = () => {
-    if (!t) return;
-    const s = t.persona.sample;
-    setApp({
-      values: { ...s.values },
-      contact: { ...s.contact },
-      signatories: s.signatories.map((p) => ({ ...p })),
-      owners: s.owners.map((o) => ({ ...o })),
-      users: s.users.map((u) => ({ ...u })),
-      banking: { ...SAMPLE_BANKING, accountName: String(s.values.legalName) },
-      docs: Object.fromEntries(t.docs.filter((d) => d.required).map((d) => [d.id, sampleFile(t, d.id)])),
-      decl: {},
-      signer: "",
-    });
-    setReached(steps.length - 2); // everything up to the declarations, which the applicant must make
+  /** Fill every step with the persona's sample. The presenter then just presses Continue. */
+  const prefill = (id = typeId) => {
+    const m = memberType(id);
+    if (!m) return;
+    setTypeId(m.id);
+    setApp(sampleApp(m));
+    setPrefilled(true);
+    setReached(stepsFor(m).length - 1);
     setTried(false);
+    if (stepIx === 0) go(1);
+  };
+  const clearPrefill = () => {
+    setApp(blank());
+    setPrefilled(false);
+    setReached(1);
+    go(1);
   };
   const submit = () => {
     setReference(`KDCM-APP-2026-${String(Math.floor(100000 + Math.random() * 900000))}`);
@@ -261,31 +287,44 @@ export function ApplyWizard({ initialType, dates }: { initialType?: string; date
         </ol>
         <div className="mt-6 rounded-xl border border-dashed border-violet-300 bg-violet-50 p-4 text-xs leading-relaxed text-violet-900">
           <b>Demonstration.</b> Nothing you enter is stored or sent: the application lives in this browser tab only, and checks are simulated.
-          {t && step !== "type" && (
-            <button type="button" onClick={fillSample} data-testid="wizard-sample" className="mt-3 block w-full rounded-lg bg-violet-700 px-3 py-2 text-center font-semibold text-white hover:bg-violet-800">
-              Fill with sample: {t.persona.user}
-            </button>
-          )}
         </div>
       </aside>
 
       {/* Current step */}
       <section className="min-w-0">
         <div className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm sm:p-8">
-          <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Step {stepIx + 1} of {steps.length}</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">{STEP_TITLES[step]}</h1>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Step {stepIx + 1} of {steps.length}</p>
+              <h1 className="mt-1 text-2xl font-semibold tracking-tight">{STEP_TITLES[step]}</h1>
+            </div>
+            {t && step !== "type" && !prefilled && (
+              <button type="button" onClick={() => prefill()} data-testid="wizard-prefill" title={`Fill every step with sample data for ${t.persona.user}`} className="inline-flex items-center gap-2 rounded-full bg-violet-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-violet-800">
+                <Sparkle /> Prefill form
+              </button>
+            )}
+          </div>
+          {t && prefilled && (
+            <div data-testid="prefill-banner" className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-violet-200 bg-violet-50 px-4 py-2.5 text-sm text-violet-900">
+              <Sparkle />
+              <span className="min-w-0 flex-1">
+                <b>Prefilled with sample data</b> for {t.persona.user}, {t.persona.title}. Every check still runs: change a field to see a refusal.
+              </span>
+              <button type="button" onClick={clearPrefill} data-testid="prefill-clear" className="font-medium text-violet-800 underline underline-offset-2 hover:text-violet-950">Clear</button>
+            </div>
+          )}
           {tried && Object.keys(errors).length > 0 && (
             <div role="alert" data-testid="wizard-errors" className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900">
               Please fix {Object.keys(errors).length === 1 ? "the highlighted item" : `the ${Object.keys(errors).length} highlighted items`} to continue.
             </div>
           )}
           <div className="mt-6">
-            {step === "type" && <TypeStep typeId={typeId} onChoose={chooseType} error={shown.type} />}
+            {step === "type" && <TypeStep typeId={typeId} onChoose={chooseType} onPrefill={prefill} error={shown.type} />}
             {step === "organization" && t && <OrganizationStep t={t} values={app.values} setValue={setValue} errors={shown} />}
             {step === "people" && t && <PeopleStep t={t} app={app} set={set} errors={shown} />}
             {step === "banking" && t && <BankingStep t={t} banking={app.banking} legalName={String(app.values.legalName ?? "")} set={(b) => set({ banking: b })} errors={shown} />}
             {step === "documents" && t && <DocumentsStep t={t} docs={app.docs} set={(docs) => set({ docs })} errors={shown} />}
-            {step === "declarations" && t && <DeclarationsStep t={t} app={app} set={set} errors={shown} today={dates.today} />}
+            {step === "declarations" && t && <DeclarationsStep t={t} app={app} set={set} errors={shown} today={dates.today} prefilled={prefilled} />}
             {step === "review" && t && <ReviewStep t={t} app={app} steps={steps} go={go} />}
           </div>
         </div>
@@ -317,35 +356,49 @@ function sampleFile(t: MemberType, docId: string): FileInfo {
 
 // ---------------------------------------------------------------- steps
 
-function TypeStep({ typeId, onChoose, error }: { typeId?: string; onChoose: (id: string) => void; error?: string }) {
+function TypeStep({ typeId, onChoose, onPrefill, error }: { typeId?: string; onChoose: (id: string) => void; onPrefill: (id: string) => void; error?: string }) {
   return (
     <div>
-      <p className="text-sm text-stone-600">Choose the membership that matches what your organization does. You can change it before you submit.</p>
+      <p className="text-sm text-stone-600">Choose the membership that matches what your organization does. You can change it before you submit. For the demo, <b>Prefill</b> fills the whole application as that type&apos;s sample member.</p>
       <div className="mt-5 grid gap-3 md:grid-cols-2" role="radiogroup" aria-label="Membership type">
         {MEMBER_TYPES.map((m) => {
           const on = m.id === typeId;
           return (
-            <button
-              key={m.id}
-              type="button"
-              role="radio"
-              aria-checked={on}
-              onClick={() => onChoose(m.id)}
-              data-testid={`type-option-${m.id}`}
-              className={`rounded-xl border p-4 text-left transition ${on ? "border-emerald-700 bg-emerald-50 ring-2 ring-emerald-700/20" : "border-stone-200 hover:border-stone-300 hover:bg-stone-50"}`}
-            >
-              <span className="flex items-center justify-between gap-2">
-                <span className="font-semibold">{m.name}</span>
-                <span className="font-mono text-xs text-stone-500">{m.code}</span>
-              </span>
-              <span className="mt-1 block text-sm text-stone-600">{m.who}</span>
-              <span className="mt-2 block text-xs text-stone-500">Admission {kes(m.fees.admission)} · annual {kes(m.fees.annual)}</span>
-            </button>
+            <div key={m.id} className={`flex flex-col rounded-xl border transition ${on ? "border-emerald-700 bg-emerald-50 ring-2 ring-emerald-700/20" : "border-stone-200 hover:border-stone-300 hover:bg-stone-50"}`}>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => onChoose(m.id)}
+                data-testid={`type-option-${m.id}`}
+                className="flex-1 p-4 pb-2 text-left"
+              >
+                <span className="flex items-center justify-between gap-2">
+                  <span className="font-semibold">{m.name}</span>
+                  <span className="font-mono text-xs text-stone-500">{m.code}</span>
+                </span>
+                <span className="mt-1 block text-sm text-stone-600">{m.who}</span>
+                <span className="mt-2 block text-xs text-stone-500">Admission {kes(m.fees.admission)} · annual {kes(m.fees.annual)}</span>
+              </button>
+              <div className="border-t border-stone-200/70 px-4 py-2">
+                <button type="button" onClick={() => onPrefill(m.id)} data-testid={`type-prefill-${m.id}`} className="inline-flex items-center gap-1.5 text-xs font-semibold text-violet-700 hover:text-violet-900">
+                  <Sparkle /> Prefill as {m.persona.user}
+                </button>
+              </div>
+            </div>
           );
         })}
       </div>
       {error && <Err>{error}</Err>}
     </div>
+  );
+}
+
+function Sparkle() {
+  return (
+    <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0" fill="currentColor" aria-hidden>
+      <path d="M10 1.5l1.7 4.6 4.8 1.4-4.8 1.6L10 13.7 8.3 9.1 3.5 7.5l4.8-1.4L10 1.5zM15.5 12l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2z" />
+    </svg>
   );
 }
 
@@ -496,10 +549,11 @@ function DocumentsStep({ t, docs, set, errors }: { t: MemberType; docs: Record<s
   );
 }
 
-function DeclarationsStep({ t, app, set, errors, today }: { t: MemberType; app: App; set: (p: Partial<App>) => void; errors: Errors; today: string }) {
+function DeclarationsStep({ t, app, set, errors, today, prefilled }: { t: MemberType; app: App; set: (p: Partial<App>) => void; errors: Errors; today: string; prefilled: boolean }) {
   const signers = app.signatories.filter((s) => s.name.trim());
   return (
     <div className="space-y-6">
+      {prefilled && <p className="text-sm text-violet-800" data-testid="decl-prefilled-note">Ticked for the demo. A real applicant reads and ticks each declaration.</p>}
       <ul className="space-y-3">
         {declarations(t).map((d) => (
           <li key={d.id}>

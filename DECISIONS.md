@@ -605,3 +605,16 @@ any change.
 - With reduced motion requested, the intro is shorter (about 1.6 seconds) and
   fades instead of sweeping. The browser test skips the intro; the backup
   recording plays it.
+
+### D47 Prefilled membership applications
+- Typing mock data live is slow and risks validation errors in front of the
+  audience. Each persona's sample now fills the **whole** application,
+  declarations and the signer included, so the presenter only presses
+  Continue. This replaces D39's sidebar button, which left the declarations
+  to be ticked by hand.
+- Three ways in: "Try with sample data" on the overview cards
+  (`/membership/apply?type=…&prefill=1`), "Prefill as …" on each type card,
+  and "Prefill form" in the header of every later step.
+- A banner says the form is prefilled and offers Clear. The declarations
+  page notes that they were ticked for the demo. Validation is unchanged, so
+  an edited field is still refused.

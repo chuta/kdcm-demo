@@ -44,7 +44,8 @@ try {
   await tid("wizard-continue").click();
   await tid("wizard-errors").waitFor();
   await shot("errors");
-  await tid("wizard-sample").click();
+  await tid("wizard-prefill").click();
+  await tid("prefill-banner").waitFor();
   await field("netWorth").fill("1000000");
   await tid("wizard-continue").click();
   await expectError("Below the minimum net worth of KES 5,000,000");
@@ -66,26 +67,48 @@ try {
   await expectError("registered name");
   log("refused: empty fields, net worth below minimum, bad KRA PIN, ownership ≠ 100%, account not in the registered name");
 
-  // One complete application per member type.
-  for (const t of TYPES) {
-    await page.goto(`${BASE}/membership/apply?type=${t}`, { waitUntil: "networkidle" });
-    await tid("wizard-sample").click();
-    for (let guard = 0; guard < 8 && (await stepTitle()) !== "Declarations"; guard++) await tid("wizard-continue").click();
-    if ((await stepTitle()) !== "Declarations") throw new Error(`${t}: did not reach the declarations`);
-    await tid("wizard-continue").click();
-    await tid("wizard-errors").waitFor(); // declarations are never pre-filled
-    for (const box of await page.locator('[data-testid^="decl-"]').all()) await box.check();
-    const signer = tid("signer");
-    await signer.selectOption({ index: 1 });
-    await tid("wizard-continue").click();
-    if ((await stepTitle()) !== "Review and submit") throw new Error(`${t}: did not reach the review`);
+  // Clear empties the form again.
+  await tid("prefill-clear").click();
+  if ((await stepTitle()) !== "Organization") throw new Error("Clear did not return to the organization step");
+  if ((await field("legalName").inputValue()) !== "") throw new Error("Clear did not empty the form");
+  await tid("wizard-continue").click();
+  await tid("wizard-errors").waitFor();
+  log("prefill can be cleared, and an empty form is refused again");
+
+  // One complete application per member type, prefilled three ways, then only Continue.
+  const open = async (t, how) => {
+    if (how === "overview") {
+      await page.goto(`${BASE}/membership`, { waitUntil: "networkidle" });
+      await tid(`prefill-${t}`).click();
+      await page.waitForURL(`**/membership/apply?type=${t}&prefill=1`);
+    } else if (how === "type card") {
+      await page.goto(`${BASE}/membership/apply`, { waitUntil: "networkidle" });
+      await tid(`type-prefill-${t}`).click();
+    } else {
+      await page.goto(`${BASE}/membership/apply?type=${t}`, { waitUntil: "networkidle" });
+      await tid("wizard-prefill").click();
+    }
+    await tid("prefill-banner").waitFor();
+  };
+  const HOW = ["overview", "type card", "button"];
+  for (const [i, t] of TYPES.entries()) {
+    const how = HOW[i % HOW.length];
+    await open(t, how);
+    if (t === "producer") await shot("prefilled");
+    let sawDeclarations = false;
+    for (let guard = 0; guard < 8 && (await stepTitle()) !== "Review and submit"; guard++) {
+      if ((await stepTitle()) === "Declarations") { await tid("decl-prefilled-note").waitFor(); sawDeclarations = true; }
+      await tid("wizard-continue").click();
+      if (await tid("wizard-errors").count()) throw new Error(`${t}: prefilled data was refused on ${await stepTitle()}`);
+    }
+    if (!sawDeclarations || (await stepTitle()) !== "Review and submit") throw new Error(`${t}: did not reach the review with Continue alone`);
     if (t === "producer") await shot("review");
     await tid("wizard-submit").click();
     await tid("application-done").waitFor({ timeout: 15000 });
     const ref = await tid("application-reference").innerText();
     if (!/^KDCM-APP-2026-\d{6}$/.test(ref)) throw new Error(`${t}: bad reference ${ref}`);
     if (t === "producer") await shot("done");
-    log(`${t}: application submitted, ${ref}`);
+    log(`${t}: prefilled (${how}), Continue only, submitted ${ref}`);
   }
   console.log("PASS: membership onboarding");
 } catch (e) {

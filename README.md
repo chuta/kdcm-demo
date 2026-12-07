@@ -73,9 +73,18 @@ EAT**, KD-0412 is waiting at the warehouse, and Sale 49 is open.
 types, from producer member to settlement bank, each with its scope,
 requirements and illustrative fees. Each type has an online application:
 organization, people, settlement account, documents, declarations, review.
-**Fill with sample** completes it as that type's demo persona, except the
-declarations, which are ticked by hand. Applications are **not stored**: they
-live in the browser tab, and the checks on submit are simulated.
+**For the demo, prefill instead of typing.** One click fills every page,
+declarations included, as that type's demo persona; then just press
+**Continue** through to **Submit**. Prefill from:
+
+- **Try with sample data** on each card of the membership overview;
+- **Prefill as …** on each card of the application's first step;
+- **Prefill form** at the top right of any later step.
+
+A violet banner shows the form is prefilled, with **Clear** to start empty.
+Every check still runs, so changing a field (for example net worth below the
+minimum) still shows a refusal. Applications are **not stored**: they live in
+the browser tab, and the checks on submit are simulated.
 
 ### The exchange and its rules
 
