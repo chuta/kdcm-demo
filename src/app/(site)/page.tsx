@@ -48,7 +48,7 @@ export default function Landing() {
             </h1>
             <p className="mt-6 max-w-xl text-lg leading-relaxed text-emerald-50/80">
               The Kenya Digital Commodity Exchange Market brings cooperatives, warehouses, certifiers, buyers and banks onto one
-              transparent marketplace: certified lots, electronic warehouse receipts and settlement where nobody pays or delivers alone.
+              transparent marketplace: certified lots, electronic warehouse receipts and settlement where nobody pays or delivers alone. Together we win!
             </p>
             <div className="mt-9 flex flex-wrap items-center gap-3">
               <Link href="/start?intro=1" data-testid="access-kdcm" className="group inline-flex items-center gap-2 rounded-full bg-amber-300 px-7 py-3.5 text-base font-semibold text-stone-950 shadow-lg shadow-amber-300/20 transition hover:bg-amber-200">
