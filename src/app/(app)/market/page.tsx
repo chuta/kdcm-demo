@@ -12,20 +12,21 @@ export default async function Market() {
   const m = marketData(s);
   const board = marketBoard(s);
   const status = marketStatus(s);
+  const units = s.list("commodities").map((c) => `${c.name.toLowerCase()}: ${c.unit}`).join("; ");
   const max = Math.max(1, ...m.weekly.map((w) => w.bags));
   const W = 560, H = 180, pad = 28, bw = Math.min(64, (W - pad * 2) / Math.max(1, m.weekly.length) - 2);
   return (
-    <Page title="Public market data" subtitle="Prices in US$ per 50 kg bag. Open to anyone. Test environment: illustrative data." actions={<StatusPill status={status} />}>
+    <Page title="Public market data" subtitle={`Prices in US$ per trading unit (${units}). Open to anyone. Test environment: illustrative data.`} actions={<StatusPill status={status} />}>
       <Card
         title="Market board"
         actions={<span className="text-xs text-stone-500">{status.detail} · {TRADING_HOURS}</span>}
       >
         <div data-testid="market-board">
           <Table
-            head={["Symbol", "Commodity", "Grade", "Delivery centre", "Last (US$/bag)", "Change", "Trend", "Last trade", "Today's limits", "Open listings"]}
+            head={["Symbol", "Commodity", "Grade", "Delivery centre", "Last (US$/unit)", "Change", "Trend", "Last trade", "Today's limits", "Open listings"]}
             rows={board.map((r) => [
               <b key="s" className="whitespace-nowrap font-mono text-[13px]" data-testid={`symbol-${r.symbol}`}>{r.symbol}</b>,
-              `Coffee · ${r.category}`,
+              `${r.commodity} · ${r.category}`,
               r.grade,
               `${r.centre} (${r.centreCode})`,
               r.last !== undefined ? <b key="l" className="num">{money(r.last)}</b> : "—",

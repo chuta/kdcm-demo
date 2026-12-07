@@ -24,6 +24,11 @@ export interface RecordInput {
   evidence?: Evidence[];
 }
 
+/** Quality parameters for one product category: the same key (e.g. moisture_pct) can have a different range per commodity. */
+function paramsFor(ctx: Ctx, categoryId: string) {
+  return ctx.store.list("qualityParameters").filter((p) => p.categoryIds.includes(categoryId));
+}
+
 /** Certifier picks a scheme for a lot and records inspection, lab and cup results. */
 export function recordCertification(ctx: Ctx, input: RecordInput): CertificationRecord {
   ctx.authorize("certification.record");
@@ -37,8 +42,7 @@ export function recordCertification(ctx: Ctx, input: RecordInput): Certification
   }
   const open = ctx.find("certifications", (c) => c.lotId === lot.id && c.schemeId === scheme.id && ["pending", "info_requested"].includes(c.status));
   if (open) refuse("duplicate", `Lot ${lot.id} already has an open ${scheme.name} record.`);
-  const params = ctx.store.list("qualityParameters");
-  const problems = validateResults(scheme, input.results, params, false);
+  const problems = validateResults(scheme, input.results, paramsFor(ctx, lot.categoryId), false);
   if (problems.length) refuse("invalid", problems.join(" "));
   const rec: CertificationRecord = {
     id: ctx.id("cert"),
@@ -64,7 +68,7 @@ export function approveCertification(ctx: Ctx, recordId: string): CertificationR
   ctx.authorize("certification.decide");
   const rec = ctx.get("certifications", recordId, "Certification");
   const scheme = ctx.get("schemes", rec.schemeId, "Certification scheme");
-  const problems = validateResults(scheme, rec.results, ctx.store.list("qualityParameters"), true);
+  const problems = validateResults(scheme, rec.results, paramsFor(ctx, ctx.get("lots", rec.lotId).categoryId), true);
   if (problems.length) refuse("incomplete", problems.join(" "));
   const issuedAt = ctx.now();
   const expiresAt = computeExpiry(scheme, issuedAt, rec.results);
@@ -99,7 +103,7 @@ export function resubmitCertification(ctx: Ctx, recordId: string, results: Recor
   const rec = ctx.get("certifications", recordId, "Certification");
   const scheme = ctx.get("schemes", rec.schemeId);
   const merged = { ...rec.results, ...results };
-  const problems = validateResults(scheme, merged, ctx.store.list("qualityParameters"), false);
+  const problems = validateResults(scheme, merged, paramsFor(ctx, ctx.get("lots", rec.lotId).categoryId), false);
   if (problems.length) refuse("invalid", problems.join(" "));
   return setCertStatus(ctx, rec, "pending", "Resubmitted", { results: merged, evidence: [...rec.evidence, ...evidence] });
 }

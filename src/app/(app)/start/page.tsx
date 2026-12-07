@@ -19,6 +19,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ i
   const settlement = trade && s.list("settlements").find((x) => x.tradeId === trade.id);
   const alerts = s.list("alerts").filter((a) => a.status === "open").length;
   const tana = s.get("participants", "org-tana");
+  const added = s.list("contracts").find((c) => !c.contractId.startsWith("KDCM-COF-") && c.status === "approved") ?? s.list("contracts").find((c) => !c.contractId.startsWith("KDCM-COF-"));
 
   const steps: { n: number; role: string; href: string; title: string; detail: string; done: boolean; state?: string }[] = [
     { n: 1, role: "Exchange admin", href: "/admin", title: "Approve the cooperative", detail: "Approve Nyeri Highlands; reject Sunrise Agro with a reason. Show coffee configured as data.", done: nyeri.status === "approved", state: nyeri.status },
@@ -34,6 +35,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ i
     { n: 11, role: "Exchange admin", href: "/admin/sandbox", title: "Sandbox controls", detail: "Caps and the kill switch.", done: false },
     { n: 12, role: "Exchange admin", href: "/admin/sandbox", title: "A buyer defaults", detail: "Advance the clock one working day: Tana Coffee Exporters has not paid for Sale 48 by its prompt date, so it is declared in default and suspended, the stock returns to the seller, and a public notice appears.", done: tana?.status === "suspended", state: tana?.status === "suspended" ? "suspended" : undefined },
     { n: 13, role: "Public", href: "/regulations", title: "Regulations in practice", detail: "Each Kenyan rule, the control that enforces it, and the live evidence from what the room just watched.", done: false },
+    { n: 14, role: "Exchange admin (optional)", href: "/admin/config", title: "Add a new commodity", detail: "Prefill maize and create it: category and grades, quality ranges, a grading scheme and a draft contract, with no code change. Submit and approve the contract: MZW-G1-NBO appears on the market board. A cooperative can then deliver maize, and the warehouse applies maize's own moisture limit.", done: added?.status === "approved", state: added ? `${added.contractId} ${added.status}` : undefined },
   ];
 
   const introLines = [

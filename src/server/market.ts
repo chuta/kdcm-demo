@@ -88,6 +88,7 @@ const COMMANDS: Record<string, Handler> = {
   "scheme.create": (c, a) => catalogue.createScheme(c, a as catalogue.SchemeInput),
   "category.setGrades": (c, a) => catalogue.setCategoryGrades(c, a.categoryId, a.grades),
   "qualityParameter.add": (c, a) => catalogue.addQualityParameter(c, a as never),
+  "commodity.onboard": (c, a) => catalogue.onboardCommodity(c, a as unknown as catalogue.OnboardInput),
 
   "lot.deliver": (c, a) => warehouse.deliverLot(c, a as warehouse.DeliverInput),
   "inventory.intake": async (c, a, ad) => {

@@ -17,7 +17,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
   return (
     <Page title="Reports" subtitle="Inventory, certification, settlement and participant activity. Test environment: illustrative data.">
       <form className="flex flex-wrap items-end gap-3" action="/reports">
-        <div className="flex flex-col gap-1"><label htmlFor="category">Category</label><select id="category" name="category" defaultValue={f.category ?? ""}><option value="">All coffee</option>{s.list("categories").map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
+        <div className="flex flex-col gap-1"><label htmlFor="category">Category</label><select id="category" name="category" defaultValue={f.category ?? ""}><option value="">All categories</option>{s.list("categories").map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
         <div className="flex flex-col gap-1"><label htmlFor="from">From</label><input id="from" type="date" name="from" defaultValue={f.from} /></div>
         <div className="flex flex-col gap-1"><label htmlFor="to">To</label><input id="to" type="date" name="to" defaultValue={f.to} /></div>
         <button className="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm">Apply</button>

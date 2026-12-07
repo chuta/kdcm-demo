@@ -20,7 +20,7 @@ export function latestVersion(ctx: Ctx, contractId: string): ContractSpec | unde
   return ctx.filter("contracts", (c) => c.contractId === contractId).sort((a, b) => b.version - a.version)[0];
 }
 
-function validate(ctx: Ctx, c: ContractSpec): void {
+export function validateContract(ctx: Ctx, c: ContractSpec): void {
   const cat = ctx.get("categories", c.categoryId, "Category");
   for (const g of c.permittedGrades) {
     if (!cat.grades.some((x) => x.code === g)) refuse("invalid", `Grade ${g} is not configured for ${cat.name}.`);
@@ -56,7 +56,7 @@ export function editContract(ctx: Ctx, contractId: string, changes: ContractChan
     regulatorRef: undefined,
     history: latest.status === "draft" ? base.history : [ctx.history("draft", `Created from v${latest.version}`)],
   };
-  validate(ctx, next);
+  validateContract(ctx, next);
   return ctx.save("contracts", next, latest.status === "draft" ? "contract.draft_edited" : "contract.version_created", changes.changeNote);
 }
 
@@ -68,7 +68,7 @@ function setStatus(ctx: Ctx, c: ContractSpec, to: ContractStatus, note: string, 
 export function submitContract(ctx: Ctx, specId: string, regulatorRef: string): ContractSpec {
   ctx.authorize("contract.submit");
   const c = ctx.get("contracts", specId, "Contract");
-  validate(ctx, c);
+  validateContract(ctx, c);
   return setStatus(ctx, c, "submitted", `Submitted to CMA (simulated), ref ${regulatorRef}`, { regulatorRef });
 }
 
@@ -79,7 +79,15 @@ export function approveContract(ctx: Ctx, specId: string): ContractSpec {
   if (c.status !== "submitted") refuse("invalid_transition", `${c.contractId} v${c.version} must be submitted to the CMA before approval.`);
   const prev = currentContract(ctx, c.contractId);
   if (prev) setStatus(ctx, prev, "superseded", `Superseded by v${c.version}`);
-  return setStatus(ctx, c, "approved", "Approved by CMA (simulated)", { approvedAt: ctx.now(), effectiveFrom: ctx.now() });
+  const approved = setStatus(ctx, c, "approved", "Approved by CMA (simulated)", { approvedAt: ctx.now(), effectiveFrom: ctx.now() });
+  // D48: a new product's first approval adds it to the sandbox's open contracts.
+  const cfg = ctx.config;
+  if (!prev && !cfg.sandbox.openContractIds.includes(c.contractId)) {
+    const sandbox = { ...cfg.sandbox, openContractIds: [...cfg.sandbox.openContractIds, c.contractId] };
+    ctx.store.putConfig({ ...cfg, sandbox });
+    ctx.audit("sandbox.updated", "config", "sandbox", `${c.contractId} opened for trading in the sandbox`, { before: cfg.sandbox, after: sandbox });
+  }
+  return approved;
 }
 
 export function returnContract(ctx: Ctx, specId: string, note: string): ContractSpec {

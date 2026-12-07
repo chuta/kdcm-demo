@@ -106,6 +106,26 @@ the browser tab, and the checks on submit are simulated.
   control that enforces it, with live counts from what has happened in the
   demo. Close the demo here.
 
+### Adding a commodity (optional segment)
+
+A new commodity needs configuration only, no code change. Run this after the
+coffee story, or skip it; it is step 14 on the demo journey.
+
+1. As the **Exchange administrator**, open **Exchange admin → Commodities and
+   certification**. In **Add a commodity**, press **Prefill: Maize**, step
+   through the six parts (commodity and unit, category and grades, quality
+   ranges, certification, contract, review) and press **Create commodity and
+   draft contract**.
+2. Open **Contract specifications**. The maize contract `KDCM-MAI-MZW-SPOT`
+   is a draft and not open for trading. **Submit to CMA**, then **Record CMA
+   approval**.
+3. **Market data** now shows `MZW-G1-NBO`, `MZW-G2-NBO` and `MZW-G3-NBO`.
+4. Optional: as Achieng (Kiriti Farmers' Cooperative), record a maize delivery
+   under **Record a delivery note**. As Samuel at the warehouse, an intake at
+   14.5% moisture is refused against maize's 13.5% limit; 13% is accepted.
+
+Reset demo removes the maize again.
+
 ### Switching roles
 
 There is no login. Choose a demo user from the picker in the top bar; their
@@ -140,7 +160,7 @@ browser test below.
 npm test
 ```
 
-63 unit tests: every rule, including price limits and buyer default, state machine, the fee and matching engines, and
+66 unit tests: every rule, including price limits, buyer default and adding a commodity, state machine, the fee and matching engines, and
 the hero lot with exact numbers (the cooperative is paid KES 1,723,241.34).
 
 ```bash
@@ -171,7 +191,8 @@ npm run e2e
 It resets the demo and plays every step through the real screens, then prints
 `PASS: hero-lot run of show`. `npm run e2e:membership` checks the membership
 application for all six types, including the refusals (missing fields, net
-worth below the minimum, ownership not adding up to 100%). To remake the backup recording, start the app
+worth below the minimum, ownership not adding up to 100%). `npm run e2e:commodity` adds maize through the admin screens, approves its
+contract, checks the board, and delivers and receives a maize lot. To remake the backup recording, start the app
 with the normal delay (`npm start`), then run `npm run e2e:record`. The video
 is written to `e2e/recordings/`.
 

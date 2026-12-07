@@ -17,7 +17,7 @@ export default async function Trace({ params }: { params: Promise<{ id: string }
   return (
     <Page title={`Traceability: ${id}`} subtitle="Every lot stays traceable to its cooperative and factory. Timestamps come from the append-only audit log.">
       <Card>
-        <KV items={[["Lot", <LotLink key="l" id={id} />], ["Region and factory", `${lot.region} · ${lot.factory}`], ["Cooperative", coop.name], ["Warehouse", s.get("warehouses", lot.warehouseId)!.name], ["Grade and cup score", `${lot.grade} · ${lot.cupScore ?? "—"}`], ["Receipt", receipt?.ref ?? "—"], ["Trade", trade ? `${trade.ref}, ${s.get("participants", trade.buyerId)!.name}` : "—"]]} />
+        <KV items={[["Lot", <LotLink key="l" id={id} />], ["Region and factory", `${lot.region} · ${lot.factory}`], ["Cooperative", coop.name], ["Warehouse", s.get("warehouses", lot.warehouseId)!.name], lot.cupScore !== undefined ? ["Grade and cup score", `${lot.grade} · ${lot.cupScore}`] : ["Grade", lot.grade], ["Receipt", receipt?.ref ?? "—"], ["Trade", trade ? `${trade.ref}, ${s.get("participants", trade.buyerId)!.name}` : "—"]]} />
       </Card>
       <Card title="Timeline">
         <ol className="relative ml-3 border-l-2 border-emerald-200" data-testid="trace">

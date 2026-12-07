@@ -19,6 +19,9 @@ export default async function LotPage({ params }: { params: Promise<{ id: string
   const me = s.get("participants", user.participantId)!;
   const name = (pid?: string) => (pid ? s.get("participants", pid)?.name ?? pid : "—");
   const cat = s.get("categories", lot.categoryId)!;
+  const commodity = s.get("commodities", cat.commodityId);
+  // Cup score and tasting notes only where the category configures a cup score (coffee), D48.
+  const cupped = lot.cupScore !== undefined || s.list("qualityParameters").some((p) => p.key === "cup_score" && p.categoryIds.includes(cat.id));
   const inv = s.list("inventory").find((i) => i.lotId === id && !i.parentId);
   const wh = s.get("warehouses", lot.warehouseId)!;
   const receipts = s.list("receipts").filter((r) => r.lotId === id);
@@ -41,7 +44,7 @@ export default async function LotPage({ params }: { params: Promise<{ id: string
     <Page title={`Lot ${lot.id}`} subtitle={`${name(lot.depositorId)} · ${lot.region} · ${lot.factory}`} actions={<Link href={`/lots/${id}/trace`} className="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm">Traceability</Link>}>
       <Grid cols={3}>
         <Card title="Quality">
-          <KV items={[["Commodity", `Coffee · ${cat.name}`], ["Grade", `${lot.grade} (${cat.grades.find((g) => g.code === lot.grade)?.description})`], ["Cup score", lot.cupScore ?? "—"], ["Tasting notes", lot.tastingNotes ?? "—"], ["Bags (50 kg)", inv?.bags ?? lot.bags], ["Net weight", inv ? `${inv.netKg.toLocaleString()} kg` : "—"], ["Moisture", inv ? `${inv.moisturePct}%` : "—"]]} />
+          <KV items={[["Commodity", `${commodity?.name ?? ""} · ${cat.name}`], ["Grade", `${lot.grade} (${cat.grades.find((g) => g.code === lot.grade)?.description})`], ...(cupped ? ([["Cup score", lot.cupScore ?? "—"], ["Tasting notes", lot.tastingNotes ?? "—"]] as [string, React.ReactNode][]) : []), ["Quantity", `${inv?.bags ?? lot.bags} × ${commodity?.unit ?? "bag"}`], ["Net weight", inv ? `${inv.netKg.toLocaleString()} kg` : "—"], ["Moisture", inv ? `${inv.moisturePct}%` : "—"]]} />
         </Card>
         <Card title="Warehouse and receipt" sim="Central warehouse receipt registry">
           <KV items={[["Warehouse", `${wh.name} (${wh.licenseStatus})`], ["Location", inv?.location ?? "—"], ["Inventory state", inv ? <Status key="s" s={inv.state} /> : "Not yet received"], ...receipts.map((r) => [r.ref, <span key={r.id}>{name(r.holderId)} · {r.bags} bags · <Status s={r.status} /></span>] as [string, React.ReactNode])]} />

@@ -95,13 +95,14 @@ export const users: User[] = [
   { id: USERS.hassan, name: "Hassan A.", participantId: IDS.tana, role: "buyer" },
 ];
 
-export const commodities: Commodity[] = [{ id: "com-coffee", name: "Coffee", unit: "50 kg bag" }];
+export const commodities: Commodity[] = [{ id: "com-coffee", name: "Coffee", unit: "50 kg bag", code: "COF", kgPerUnit: 50 }];
 
 export const categories: ProductCategory[] = [
   {
     id: "cat-arabica",
     commodityId: "com-coffee",
     name: "Arabica",
+    code: "ARA",
     version: 1,
     grades: [
       { code: "AA", description: "Screen 18 and above" },
@@ -116,6 +117,7 @@ export const categories: ProductCategory[] = [
     id: "cat-robusta",
     commodityId: "com-coffee",
     name: "Robusta",
+    code: "ROB",
     version: 1,
     // DECISIONS D6: illustrative placeholder grades.
     grades: [

@@ -8,6 +8,7 @@ import type { ISODate, Trade } from "./types";
 export interface BoardRow {
   symbol: string;
   contractId: string;
+  commodity: string;
   category: string;
   grade: string;
   centre: string;
@@ -23,13 +24,13 @@ export interface BoardRow {
   band?: { lower: number; upper: number; reference: number };
 }
 
-/** "Screen 15" → "S15"; "AA" → "AA". */
+/** "Screen 15" → "S15"; "Grade 1" → "G1"; "AA" → "AA". */
 function gradeCode(grade: string): string {
-  return grade.replace(/^Screen\s*/i, "S").replace(/\s+/g, "").toUpperCase();
+  return grade.replace(/^Screen\s*/i, "S").replace(/^Grade\s*/i, "G").replace(/\s+/g, "").toUpperCase();
 }
 
-export function symbolFor(categoryName: string, grade: string, centreCode: string): string {
-  return `${categoryName.slice(0, 3).toUpperCase()}-${gradeCode(grade)}-${centreCode}`;
+export function symbolFor(categoryCode: string, grade: string, centreCode: string): string {
+  return `${categoryCode}-${gradeCode(grade)}-${centreCode}`;
 }
 
 export function marketBoard(store: Store): BoardRow[] {
@@ -42,6 +43,8 @@ export function marketBoard(store: Store): BoardRow[] {
   const centres = store.list("warehouses").filter((w) => w.licenseStatus === "licensed");
   for (const c of contracts) {
     const cat = store.get("categories", c.categoryId)!;
+    const commodity = store.get("commodities", cat.commodityId)?.name ?? "";
+    const catCode = cat.code ?? cat.name.slice(0, 3).toUpperCase();
     for (const grade of c.permittedGrades) {
       for (const wh of centres) {
         const mine = trades
@@ -51,8 +54,9 @@ export function marketBoard(store: Store): BoardRow[] {
         const previous = mine.at(-2)?.price;
         const band = priceBand(ctx, c, grade);
         rows.push({
-          symbol: symbolFor(cat.name, grade, wh.centreCode),
+          symbol: symbolFor(catCode, grade, wh.centreCode),
           contractId: c.contractId,
+          commodity,
           category: cat.name,
           grade,
           centre: wh.location,

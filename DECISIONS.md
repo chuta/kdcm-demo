@@ -618,3 +618,31 @@ any change.
 - A banner says the form is prefilled and offers Clear. The declarations
   page notes that they were ticked for the demo. Validation is unchanged, so
   an edited field is still refused.
+
+### D48 Adding a commodity through configuration
+- Coffee was configured as data, but there was no clear path for a new
+  commodity: the pieces lived on separate screens, and some screens said
+  "Coffee" in code. Exchange admin now has **Add a commodity**, a guided form
+  that creates everything in one step (`commodity.onboard`): the commodity
+  (name, 2–4 letter code, trading unit, kg per unit), a category with its
+  grades and code, quality parameters with ranges, the required
+  certification (an existing scheme, or a new grading scheme built from the
+  parameters), and the contract specification as draft v1.
+- The contract follows the normal path: submit to the CMA, record the
+  approval (both simulated). Only then does it trade. On its **first**
+  approval it is added to the sandbox's open contracts, and its symbols
+  appear on the board. Symbols read category code, grade, delivery centre:
+  `MZW-G1-NBO` is white maize Grade 1 at Nairobi.
+- Quality ranges are per category: the same key (moisture) can be 9–12.5%
+  for coffee and 0–13.5% for maize, and intake and grading check the lot's
+  own category.
+- Prices stay in US$ per trading unit for every commodity, as for coffee;
+  payouts are still converted to KES. Grain is often priced in KES; that is a
+  configuration choice to make with Kefa, not built here.
+- Screens no longer say "Coffee" in code: commodity names and units come from
+  configuration, and cup score and tasting notes appear only for categories
+  that configure a cup score. Cooperatives can record a delivery of any
+  configured product.
+- **Prefill: Maize** fills the form with illustrative figures loosely based on
+  the East African maize standard; they are to be confirmed before any real
+  use. The coffee run of show is unchanged; maize is an optional step 14.

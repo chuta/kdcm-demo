@@ -47,7 +47,7 @@ export default async function WarehousePage({ searchParams }: { searchParams: Pr
               success={`${lot.id} received.`}
               fields={[
                 { name: "bags", label: "Bags counted", type: "number", defaultValue: lot.bags, width: "110px" },
-                { name: "netKg", label: "Net weight (kg)", type: "number", defaultValue: lot.bags * 50, width: "130px" },
+                { name: "netKg", label: "Net weight (kg)", type: "number", defaultValue: lot.bags * (s.get("commodities", categories.find((c) => c.id === lot.categoryId)?.commodityId ?? "")?.kgPerUnit ?? 50), width: "130px" },
                 { name: "grade", label: "Grade", type: "select", defaultValue: lot.grade, options: categories.find((c) => c.id === lot.categoryId)!.grades.map((g) => ({ value: g.code, label: g.code })), width: "110px" },
                 { name: "moisturePct", label: "Moisture %", type: "number", step: "0.1", defaultValue: "", width: "110px", required: true },
                 { name: "location", label: "Storage location", defaultValue: "", placeholder: "e.g. Bay B-07", width: "150px", required: true },

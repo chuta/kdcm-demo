@@ -9,13 +9,15 @@ export default async function TradePage({ params }: { params: Promise<{ id: stri
   const s = store();
   const note = contractNote(s, id);
   if (!note) notFound();
+  const lot = s.get("lots", note.lotId);
+  const unit = (lot && s.get("commodities", s.get("categories", lot.categoryId)?.commodityId ?? "")?.unit) ?? "50 kg bag";
   const st = s.list("settlements").find((x) => x.tradeId === id)!;
   const line = (l: { label: string; rate: number; amount: number; toConfirm?: boolean }) => [`${l.label}${l.toConfirm ? " (rate to confirm)" : ""}`, pct(l.rate), money(l.amount)];
   return (
     <Page title={`Contract note ${note.tradeRef}`} subtitle={`Executed ${dateTime(note.executedAt)} · Test environment: illustrative data`}>
       <Grid>
         <Card title="Trade">
-          <KV items={[["Contract", note.contract], ["Lot", <LotLink key="l" id={note.lotId} />], ["Grade", note.grade], ["Quantity", `${note.bags} bags of 50 kg`], ["Price", `${money(note.price)} per bag`], ["Value", money(note.value)], ["Buyer", note.buyer], ["Seller", note.seller], ["Broker", note.broker ?? "None (direct)"]]} />
+          <KV items={[["Contract", note.contract], ["Lot", <LotLink key="l" id={note.lotId} />], ["Grade", note.grade], ["Quantity", `${note.bags} × ${unit}`], ["Price", `${money(note.price)} per ${unit}`], ["Value", money(note.value)], ["Buyer", note.buyer], ["Seller", note.seller], ["Broker", note.broker ?? "None (direct)"]]} />
         </Card>
         <Card title="Clearing and settlement" sim="Settlement bank and warehouse systems">
           <KV items={[["Status", <Status key="s" s={st.status} />], ["Buyer payment", <span key="p"><Status s={st.paymentStatus} /> {st.bankRef}</span>], ["Seller delivery", <span key="d"><Status s={st.deliveryStatus} /> {st.releaseRef}</span>], ["Deadline (T+5)", dateTime(st.deadline)], ["Settled", dateTime(st.settledAt)], ["Cooperative payout", `${money(st.payoutUsd)} = ${kes(st.payoutKes)} at ${st.fxRate}`]]} />

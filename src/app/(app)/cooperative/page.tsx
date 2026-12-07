@@ -4,6 +4,7 @@ import { ActionButton } from "@/ui/client";
 import { dateTime, kes, money } from "@/ui/format";
 import { Card, LotLink, Page, Sim, Stat, Status, Table, ViewingNote } from "@/ui/kit";
 import { lotContractMap } from "@/domain/queries";
+import { DeliveryForm } from "@/ui/deliveryForm";
 import { addDays } from "@/domain/clock";
 import { workspace } from "@/server/view";
 
@@ -16,6 +17,13 @@ export default async function Cooperative() {
   const trades = s.list("trades").filter((t) => t.sellerId === me.id).sort((a, b) => b.executedAt.localeCompare(a.executedAt));
   const account = s.list("accounts").find((a) => a.participantId === me.id);
   const kesPaid = s.list("settlements").filter((st) => st.status === "settled" && trades.some((t) => t.id === st.tradeId)).reduce((a, st) => a + st.payoutKes, 0);
+  const allLots = s.list("lots").map((l) => Number(l.id.match(/(\d+)$/)?.[1] ?? 0));
+  const nextLotId = `KD-${String(Math.max(0, ...allLots) + 1).padStart(4, "0")}`;
+  const products = s.list("categories").map((c) => {
+    const cm = s.get("commodities", c.commodityId);
+    return { categoryId: c.id, label: `${cm?.name ?? ""} · ${c.name}`, unit: cm?.unit ?? "bags", grades: c.grades.map((g) => g.code) };
+  });
+  const warehouses = s.list("warehouses").filter((x) => x.licenseStatus === "licensed").map((x) => ({ id: x.id, name: x.name }));
   const defaultValid = addDays(cfg.clock, 14).slice(0, 10);
 
   return (
@@ -70,6 +78,13 @@ export default async function Cooperative() {
           })}
         />
       </Card>
+
+      {me.status === "approved" && (
+        <Card title="Record a delivery note">
+          <p className="mb-3 text-xs text-stone-500">Deliver a lot to a licensed warehouse. Any configured product can be delivered; the warehouse then checks it against that product&apos;s quality ranges at intake.</p>
+          <DeliveryForm products={products} warehouses={warehouses} nextLotId={nextLotId} region={me.region} />
+        </Card>
+      )}
 
       <Card title="My listings">
         <Table

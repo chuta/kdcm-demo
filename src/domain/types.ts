@@ -53,7 +53,9 @@ export interface Actor {
 export interface Commodity {
   id: string;
   name: string;
-  unit: string; // e.g. "50 kg bag"
+  unit: string; // trading unit, e.g. "50 kg bag"
+  code?: string; // short code, e.g. COF
+  kgPerUnit?: number;
 }
 
 export interface Grade {
@@ -65,6 +67,7 @@ export interface ProductCategory {
   id: string;
   commodityId: string;
   name: string;
+  code?: string; // first part of contract symbols, e.g. ARA
   grades: Grade[];
   version: number;
 }

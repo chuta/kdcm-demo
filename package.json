@@ -16,7 +16,8 @@
     "e2e": "node e2e/hero.e2e.mjs",
     "e2e:record": "node e2e/hero.e2e.mjs --record",
     "demo": "next build && next start -p 3000",
-    "e2e:membership": "node e2e/membership.e2e.mjs"
+    "e2e:membership": "node e2e/membership.e2e.mjs",
+    "e2e:commodity": "node e2e/commodity.e2e.mjs"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
