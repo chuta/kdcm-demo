@@ -161,6 +161,21 @@ A contract can also switch on a **seller decision window** (Exchange admin,
 Contracts), in which a seller may accept a best bid below its reserve after the
 auction. It is off by default.
 
+### Notifications (optional segment)
+
+Every change to a member's money, stock, receipts, orders, membership or
+obligations sends it a message (DECISIONS D51).
+
+1. As **Daniel**, the bell in the header shows unread messages; open
+   **Messages**. Below the list, **What you receive**: mandatory events are
+   locked on; optional ones can be switched off per channel; the language can
+   be Kiswahili.
+2. Make a deposit and credit it as **Esther**: Daniel's message arrives with
+   its email and SMS deliveries.
+3. As the **admin**, **Exchange admin → Notifications** shows the event
+   catalogue (channels, recipients, mandatory: configuration, not code) and the
+   delivery log, with retries.
+
 ### Switching roles
 
 There is no login. Choose a demo user from the picker in the top bar; their
@@ -226,7 +241,7 @@ npm run e2e
 It resets the demo and plays every step through the real screens, then prints
 `PASS: hero-lot run of show`. `npm run e2e:membership` checks the membership
 application for all six types, including the refusals (missing fields, net
-worth below the minimum, ownership not adding up to 100%). `npm run e2e:funds` checks deposits, the bank's matching, funds on the bid form and both kinds of withdrawal. `npm run e2e:reserve` checks that buyers never see a reserve, that a bid below it is accepted, and that the lot closes as "Not sold" with the gap shown to the seller only. `npm run e2e:commodity` adds maize through the admin screens, approves its
+worth below the minimum, ownership not adding up to 100%). `npm run e2e:funds` checks deposits, the bank's matching, funds on the bid form and both kinds of withdrawal. `npm run e2e:reserve` checks that buyers never see a reserve, that a bid below it is accepted, and that the lot closes as "Not sold" with the gap shown to the seller only. `npm run e2e:notify` checks the bell and inbox, a deposit's in-app, email and SMS messages in Swahili, locked mandatory events, one-time codes kept out of the inbox, and the exchange editing the event catalogue. `npm run e2e:commodity` adds maize through the admin screens, approves its
 contract, checks the board, and delivers and receives a maize lot. To remake the backup recording, start the app
 with the normal delay (`npm start`), then run `npm run e2e:record`. The video
 is written to `e2e/recordings/`.

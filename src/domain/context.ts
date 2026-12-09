@@ -1,6 +1,7 @@
 // Unit of work for one command: who is acting, on which store, at what (demo) time.
 // Every write goes through save()/create(), which append an audit event (rule 12).
 import { refuse } from "./errors";
+import { dispatch } from "./notify";
 import { roleCan, ROLE_LABELS, type Action } from "./permissions";
 import type { Collections, CollectionName, Store } from "./store";
 import type { Actor, MarketConfig, Participant } from "./types";
@@ -45,7 +46,7 @@ export class Ctx {
     const id = (obj as { id: string }).id;
     const before = this.store.get(c, id) ?? null;
     this.store.put(c, obj);
-    this.store.appendAudit({
+    const ev = this.store.appendAudit({
       at: this.now(),
       actorId: this.actor.userId,
       role: this.isSystem ? "system" : this.actor.role,
@@ -56,11 +57,12 @@ export class Ctx {
       after: obj,
       note,
     });
+    dispatch(this.store, ev); // D51: notices raised by this change, in the same transaction
     return obj;
   }
 
   audit(action: string, entity: string, entityId: string, note?: string, after: unknown = null) {
-    this.store.appendAudit({
+    const ev = this.store.appendAudit({
       at: this.now(),
       actorId: this.actor.userId,
       role: this.isSystem ? "system" : this.actor.role,
@@ -71,6 +73,7 @@ export class Ctx {
       after,
       note,
     });
+    dispatch(this.store, ev);
   }
 
   /** Reference like TR-2026-000001, numbered per prefix. */

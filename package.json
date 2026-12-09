@@ -19,7 +19,8 @@
     "e2e:membership": "node e2e/membership.e2e.mjs",
     "e2e:commodity": "node e2e/commodity.e2e.mjs",
     "e2e:funds": "node e2e/funds.e2e.mjs",
-    "e2e:reserve": "node e2e/reserve.e2e.mjs"
+    "e2e:reserve": "node e2e/reserve.e2e.mjs",
+    "e2e:notify": "node e2e/notify.e2e.mjs"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",

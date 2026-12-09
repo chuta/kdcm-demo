@@ -315,7 +315,7 @@ export function baseSnapshot(): Snapshot {
   return structuredClone({
     collections: {
       participants, users, commodities, categories, qualityParameters, schemes, certifications: [], lots: [], warehouses,
-      inventory: [], receipts: [], contracts, listings: [], sessions: [], orders: [], trades: [], settlements: [], saleResults: [],
+      inventory: [], receipts: [], contracts, listings: [], sessions: [], orders: [], trades: [], settlements: [], saleResults: [], notifications: [], deliveries: [],
       accounts, accountEntries: [], holds: [], limits: [], alerts: [], brokerClients, deposits: [], withdrawals: [],
     },
     config,

@@ -710,3 +710,39 @@ any change.
 - **Changing a reserve.** The seller or its agent can change it until the
   catalogue closes, which we take to be when the next sale opens. Each change
   is audited, with the value kept out of the audit screen.
+
+### D51 Participant notifications (PRD v2, change 3)
+- **A fixed event catalogue**, one entry per row of the PRD's table that the
+  demonstrator has: membership decisions and suspensions, lot received,
+  certification updates (including a once-only warning 14 days before
+  expiry), receipts issued or transferred, lot listed, sale open, bid
+  accepted or refused, lot sold or not sold, payment due, confirmed or
+  overdue, stock released, payout sent, deposits and withdrawals, one-time
+  codes, and halts, the kill switch and defaults. Financing and
+  reconciliation events join with D52 and D53.
+- **Raised by the audit log.** Each event lists the audit actions that raise
+  it. Every write already records an audit event (rule 12), so the message
+  is written in the same transaction as the change: a change cannot happen
+  without its notice, and a refused command sends nothing. The seeded history
+  therefore comes with its messages.
+- **Configuration, not code.** Channels, recipients (chosen from the event's
+  recipient rules, such as depositor, warehouse, seller, winning bidders) and
+  the mandatory flag are held in configuration and edited on Exchange admin,
+  Notifications. The rules that find the recipients are code.
+- **Mandatory events** (money, obligations, suspensions, halts and one-time
+  codes) cannot be switched off. Members switch optional ones per channel on
+  their Messages page and choose English or Kiswahili. Swahili templates exist
+  for the money and market events; others fall back to English.
+- **Channels.** In-app (the bell and Messages page), and email and SMS through
+  a simulated provider: the delivery log records recipient, channel, address,
+  attempts and status. To show retries, the simulated provider refuses the
+  first email attempt of every tenth delivery. Failed deliveries are retried
+  whenever the demo clock moves, or on demand; after three failed attempts a
+  delivery is flagged for the exchange. One-time codes go by SMS only and are
+  never kept in the inbox.
+- **Confidentiality.** Each message is built for its recipient. Only the
+  seller's sale-result message carries the best bid and the gap to the
+  reserve; a test checks that no buyer or broker message mentions a reserve.
+- **Not built:** the daily digest and WhatsApp (PRD "should" and "could").
+  The SMS provider and sender ID are open questions; the addresses shown are
+  illustrative.

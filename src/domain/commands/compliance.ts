@@ -1,11 +1,12 @@
 // Risk limits, alert review, sandbox controls and the demo clock (M9, Sandbox controls).
-import { nextWorkingDay } from "../clock";
+import { addDays, nextWorkingDay } from "../clock";
 import type { Ctx } from "../context";
 import { refuse } from "../errors";
 import type { LimitType, SandboxConfig, SurveillanceAlert, TradingLimit } from "../types";
 import { expireCertifications } from "./certify";
 import { expireListings } from "./listings";
 import { lapseSellerDecisions } from "./sale";
+import { retryFailed } from "../notify";
 import { failOverdueSettlements } from "./settlement";
 
 export function setLimit(ctx: Ctx, participantId: string, type: LimitType, value: number | null, commodityId?: string): TradingLimit | null {
@@ -41,6 +42,18 @@ export function updateSandbox(ctx: Ctx, changes: Partial<Omit<SandboxConfig, "ki
   return next;
 }
 
+/** D51: warn depositors and warehouses once, 14 days before an approved certification expires. */
+export function warnExpiringCertifications(ctx: Ctx): number {
+  const soon = addDays(ctx.now(), 14);
+  const warned = new Set(ctx.store.listAudit().filter((e) => e.action === "certification.expiring").map((e) => e.entityId));
+  let n = 0;
+  for (const c of ctx.filter("certifications", (c) => c.status === "approved" && !!c.expiresAt && c.expiresAt > ctx.now() && c.expiresAt <= soon && !warned.has(c.id))) {
+    ctx.audit("certification.expiring", "certifications", c.id, `Expires on ${c.expiresAt!.slice(0, 10)}`, c);
+    n++;
+  }
+  return n;
+}
+
 /** Run the time-driven rules: expiries and settlement deadlines. */
 export function runSweeps(ctx: Ctx) {
   return {
@@ -48,6 +61,8 @@ export function runSweeps(ctx: Ctx) {
     listingsExpired: expireListings(ctx).length,
     settlementsFailed: failOverdueSettlements(ctx).length,
     sellerDecisionsLapsed: lapseSellerDecisions(ctx).length,
+    certificationsExpiringSoon: warnExpiringCertifications(ctx),
+    notificationsRetried: retryFailed(ctx.store, ctx.now()).retried,
   };
 }
 

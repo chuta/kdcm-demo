@@ -46,6 +46,8 @@ export const ACTIONS = {
   "alerts.review": ["compliance"],
   "sandbox.configure": ["admin"],
   "clock.advance": ["admin"],
+  "notifications.read": ["cooperative", "warehouse", "certifier", "buyer", "broker", "bank", "admin", "compliance"],
+  "notifications.configure": ["admin"],
 } satisfies Record<string, Role[]>;
 
 export type Action = keyof typeof ACTIONS;

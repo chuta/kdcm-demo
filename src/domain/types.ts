@@ -32,6 +32,8 @@ export interface Participant {
   status: ParticipantStatus;
   statusReason?: string;
   kyc?: { result: KycResult; ref: string; checkedAt: ISODate };
+  /** D51: notification preferences. `off` lists "event:channel" pairs the member switched off. */
+  notificationPrefs?: { lang?: "en" | "sw"; off?: string[]; digest?: boolean };
 }
 
 export interface User {
@@ -524,6 +526,47 @@ export interface MarketConfig {
   priceDeviationPct: number; // alert if a bid is this far from the last price
   withdrawalFeeUsd?: number; // flat fee per withdrawal (illustrative), D49
   sandbox: SandboxConfig;
+  /** D51: changes to the notification event catalogue, by event code. Defaults live in notify.ts. */
+  notificationEvents?: Record<string, Partial<NotificationEventSettings>>;
+}
+
+// ---------- Notifications (D51) ----------
+
+export type Channel = "in_app" | "email" | "sms";
+
+export interface NotificationEventSettings {
+  channels: Channel[];
+  recipients: string[]; // recipient rule keys, from the event's options
+  mandatory: boolean;
+}
+
+/** One message to one member organization. Its deliveries are per channel. */
+export interface Notification {
+  id: string;
+  participantId: string;
+  event: string;
+  title: string;
+  body: string;
+  link?: string;
+  lang: "en" | "sw";
+  at: ISODate;
+  readAt?: ISODate;
+  sourceAction: string;
+  sourceId: string;
+}
+
+export interface Delivery {
+  id: string;
+  notificationId: string;
+  participantId: string;
+  event: string;
+  channel: Channel;
+  to: string;
+  status: "delivered" | "failed" | "flagged";
+  attempts: number;
+  lastAttemptAt: ISODate;
+  deliveredAt?: ISODate;
+  error?: string;
 }
 
 // ---------- Audit ----------

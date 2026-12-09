@@ -15,6 +15,7 @@ import * as certify from "../domain/commands/certify";
 import * as compliance from "../domain/commands/compliance";
 import * as contracts from "../domain/commands/contracts";
 import * as sale from "../domain/commands/sale";
+import * as notifications from "../domain/commands/notifications";
 import * as listings from "../domain/commands/listings";
 import * as participants from "../domain/commands/participants";
 import * as settlement from "../domain/commands/settlement";
@@ -133,6 +134,10 @@ const COMMANDS: Record<string, Handler> = {
   "listing.setReserve": (c, a) => sale.setReserve(c, a.id, Number(a.reservePrice)),
   "sale.acceptBestBid": (c, a) => sale.acceptBestBid(c, a.id),
   "sale.declineBestBid": (c, a) => sale.declineBestBid(c, a.id),
+  "notifications.markRead": (c, a) => notifications.markRead(c, a.id),
+  "notifications.setPreference": (c, a) => notifications.setPreference(c, { event: a.event, channel: a.channel, on: a.on === undefined ? undefined : a.on === true || a.on === "true", lang: a.lang }),
+  "notifications.configureEvent": (c, a) => notifications.configureEvent(c, a.code, a.changes),
+  "notifications.retry": (c) => notifications.retryNow(c),
 
   "order.place": (c, a) => trading.placeOrder(c, { listingId: a.listingId, price: Number(a.price), bags: Number(a.bags), clientId: a.clientId || undefined }),
   "order.cancel": (c, a) => trading.cancelOrder(c, a.id),
