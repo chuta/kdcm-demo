@@ -8,6 +8,7 @@ import type { Listing, ListingStatus } from "../types";
 import { currentContract } from "./contracts";
 import { releaseHold } from "./funds";
 import { inventoryForLot, setInventoryState, setReceiptStatus } from "./warehouse";
+import { lienOn } from "./financing";
 
 const OPEN_LISTING: ListingStatus[] = ["draft", "pending_approval", "published"];
 
@@ -28,15 +29,20 @@ export function listingProblems(ctx: Ctx, l: Pick<Listing, "lotId" | "sellerId" 
   const certs = ctx.filter("certifications", (c) => c.lotId === lot.id);
   const elig = contractEligibility(lot, inv, certs, contract, ctx.store.list("schemes"), ctx.now(), { checkInventory: false });
   problems.push(...elig.reasons);
+  const receipt = inv && ctx.find("receipts", (r) => r.inventoryId === inv.id && r.status !== "cancelled" && r.status !== "transferred");
+  // D53: a pledged lot may be listed only with its lender's consent; the lender is paid first.
+  const lien = receipt ? lienOn(ctx, receipt) : undefined;
+  if (lien && !lien.saleConsent) problems.push(`Lot ${lot.id} is pledged to ${ctx.participant(lien.lenderId).name} (${lien.ref}). The lender must consent before it can be listed.`);
+  const offered = receipt && ctx.find("pledges", (p) => p.receiptId === receipt.id && p.status === "requested");
+  if (offered) problems.push(`Lot ${lot.id} is offered for pledge (${offered.ref}). Withdraw the request before listing it.`);
   if (!inv) problems.push(`Lot ${lot.id} has not been received at a warehouse.`);
-  else if (inv.state !== "available" && !(ignoreListingId && inv.state === "reserved")) {
+  else if (inv.state === "pledged" ? !lien : inv.state !== "available" && !(ignoreListingId && inv.state === "reserved")) {
     problems.push(`Lot ${lot.id} is ${inv.state.replace(/_/g, " ")}, not available.`);
   }
-  const receipt = inv && ctx.find("receipts", (r) => r.inventoryId === inv.id && r.status !== "cancelled" && r.status !== "transferred");
   if (!receipt) problems.push(`Lot ${lot.id} has no warehouse receipt.`);
   else {
     if (receipt.holderId !== l.sellerId) problems.push(`The receipt for ${lot.id} is held by another participant.`);
-    if (receipt.encumbrance && receipt.encumbrance.id !== ignoreListingId) {
+    if (receipt.encumbrance && receipt.encumbrance.id !== ignoreListingId && !(receipt.encumbrance.type === "pledge" && lien)) {
       problems.push(`Receipt ${receipt.ref} already backs an open ${receipt.encumbrance.type}.`);
     }
   }
@@ -62,7 +68,7 @@ export function createListing(ctx: Ctx, input: CreateListingInput, submit = true
   const problems = listingProblems(ctx, draft);
   if (problems.length) refuse("not_eligible", problems[0], { problems });
   const inv = inventoryForLot(ctx, lot.id)!;
-  const receipt = ctx.find("receipts", (r) => r.inventoryId === inv.id && r.status === "issued")!;
+  const receipt = ctx.find("receipts", (r) => r.inventoryId === inv.id && (r.status === "issued" || r.status === "pledged"))!;
   const status: ListingStatus = submit ? "pending_approval" : "draft";
   const listing: Listing = {
     id: ctx.id("ls"),
@@ -139,7 +145,8 @@ export function endListing(ctx: Ctx, l: Listing, to: "withdrawn" | "expired" | "
     ctx.save("orders", { ...o, status: to === "filled" ? (o.side === "sell" ? "filled" : "expired") : "cancelled" }, "order.closed", `Listing ${l.ref} ${to}`);
   }
   const inv = ctx.get("inventory", l.inventoryId);
-  if (inv.state === "reserved" && inv.bags > 0) setInventoryState(ctx, inv, "available", `Listing ${l.ref} ${to}`);
+  const lien = lienOn(ctx, ctx.get("receipts", l.receiptId));
+  if (inv.state === "reserved" && inv.bags > 0) setInventoryState(ctx, inv, lien ? "pledged" : "available", `Listing ${l.ref} ${to}${lien ? `; still pledged (${lien.ref})` : ""}`);
   refreshReceiptEncumbrance(ctx, l.receiptId);
   return out;
 }
@@ -154,7 +161,9 @@ export function refreshReceiptEncumbrance(ctx: Ctx, receiptId: string): void {
     return !!s && !["settled", "failed"].includes(s.status);
   });
   if (listing || pending) return;
-  setReceiptStatus(ctx, r, "issued", "Encumbrance released", { encumbrance: null });
+  const lien = lienOn(ctx, r);
+  if (lien) setReceiptStatus(ctx, r, "pledged", `Listing ended; lien ${lien.ref} remains`, { encumbrance: { type: "pledge", id: lien.id } });
+  else setReceiptStatus(ctx, r, "issued", "Encumbrance released", { encumbrance: null });
 }
 
 /** Rule 3 enforced continuously (DECISIONS D15). */

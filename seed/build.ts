@@ -13,6 +13,7 @@ import * as wh from "../src/domain/commands/warehouse";
 import { runSweeps } from "../src/domain/commands/compliance";
 import * as cash from "../src/domain/commands/cash";
 import { bankLine, DEFAULT_RECON } from "../src/domain/commands/recon";
+import * as financing from "../src/domain/commands/financing";
 import { baseSnapshot, DEMO_BALANCES, IDS, USERS, users } from "./base";
 
 export const RESET_CLOCK = eatTime("2026-12-08", "09:00:00");
@@ -193,6 +194,24 @@ export function buildSeed(): Snapshot {
   wh.sendForCertification(as(USERS.samuel), "KD-0430");
   setClock(eatTime("2026-12-07", "10:00:00"));
   cert.recordCertification(as(USERS.joyce), { lotId: "KD-0430", schemeId: "sch-kdcm-quality", results: { moisture_pct: 11.6, screen_size: 15, defect_count: 9 }, inspector: "Joyce M." });
+
+  // D53: warehouse receipt financing.
+  // KD-0431: Ngare AB, pledged to Kilele Agri Finance on Dec 4; the lender reported interest on Dec 7.
+  prepareLot({
+    lotId: "KD-0431", depositor: IDS.ngare, depositorUser: USERS.faith, grade: "AB", bags: 60, region: "Meru", factory: "Ngare factory",
+    cup: 85, notes: "Tomato, red berries, bright", at: eatTime("2026-12-02", "09:30:00"), location: "Bay B-09",
+  });
+  setClock(eatTime("2026-12-04", "11:00:00"));
+  const pl = financing.requestPledge(as(USERS.faith), { receiptId: store.list("receipts").find((r) => r.lotId === "KD-0431")!.id, lenderId: IDS.kilele, principal: 9000, maturity: "2027-03-31", consent: true });
+  setClock(eatTime("2026-12-04", "15:00:00"));
+  financing.approvePledge(as(USERS.wanjiru), pl.id, { termsRef: "KAF/WRF/2026/0147" });
+  setClock(eatTime("2026-12-07", "09:00:00"));
+  financing.reportClaim(as(USERS.wanjiru), pl.id, 9060);
+  // KD-0432: Tumaini AA, receipted Dec 4 and free: David pledges it live in the demo.
+  prepareLot({
+    lotId: "KD-0432", depositor: IDS.tumaini, depositorUser: USERS.david, grade: "AA", bags: 40, region: "Kiambu", factory: "Tumaini Estate factory",
+    cup: 86, notes: "Blackcurrant, grapefruit, winey", at: eatTime("2026-12-03", "09:30:00"), location: "Bay C-05",
+  });
 
   // KD-0412: the hero lot. Delivery note from Nyeri (not yet approved), recorded by the system on its behalf.
   setClock(eatTime("2026-12-07", "15:00:00"));

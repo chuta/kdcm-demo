@@ -21,7 +21,8 @@
     "e2e:funds": "node e2e/funds.e2e.mjs",
     "e2e:reserve": "node e2e/reserve.e2e.mjs",
     "e2e:notify": "node e2e/notify.e2e.mjs",
-    "e2e:reconcile": "node e2e/reconcile.e2e.mjs"
+    "e2e:reconcile": "node e2e/reconcile.e2e.mjs",
+    "e2e:finance": "node e2e/finance.e2e.mjs"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",

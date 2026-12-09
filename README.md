@@ -69,8 +69,8 @@ EAT**, KD-0412 is waiting at the warehouse, and Sale 49 is open.
 
 ### Membership onboarding
 
-**Membership** (in the site menu, or `/membership`) shows the six membership
-types, from producer member to settlement bank, each with its scope,
+**Membership** (in the site menu, or `/membership`) shows the seven membership
+types, from producer member to financing member, each with its scope,
 requirements and illustrative fees. Each type has an online application:
 organization, people, settlement account, documents, declarations, review.
 **For the demo, prefill instead of typing.** One click fills every page,
@@ -192,6 +192,25 @@ The reconciliation runs by itself at 17:00 on the demo clock (DECISIONS D52).
    approve a fix she proposed herself.
 4. Resolve or explain the rest, then **Sign off the day**.
 
+### Warehouse receipt financing (optional segment)
+
+Members borrow from approved lenders against their warehouse receipts. KDCM
+does not lend (DECISIONS D53).
+
+1. As **David** (Tumaini Estate), open **Financing**. KD-0427 cannot be pledged
+   (its inspection expired). Offer KD-0432 to **Kilele Agri Finance** with
+   consent: above 60% of the collateral value is refused.
+2. As **Otieno** (Ziwa Microfinance, another lender), the Lender page shows
+   nothing of Kilele's; the receipt check says whether a receipt is pledged
+   without naming anyone.
+3. As **Wanjiru** (Kilele), approve with a loan agreement reference: the lien
+   is recorded and KD-0432 cannot be listed.
+4. As the **admin**, **Exchange admin → Financing**: publish a lower AA price
+   (for example US$220) and **Revalue pledges now**. The pledge goes on value
+   alert; David and Wanjiru are told by in-app, email and SMS.
+5. As **Wanjiru**, consent to a sale of Ngare's pledged KD-0431 (paid first
+   at settlement), or confirm David's cash repayment to release the lien.
+
 ### Switching roles
 
 There is no login. Choose a demo user from the picker in the top bar; their
@@ -226,7 +245,7 @@ browser test below.
 npm test
 ```
 
-100 unit tests: every rule, including price limits, buyer default, adding a commodity, deposits and withdrawals, sealed reserves, notifications, reconciliation, state machine, the fee and matching engines, and
+110 unit tests: every rule, including price limits, buyer default, adding a commodity, deposits and withdrawals, sealed reserves, notifications, reconciliation, receipt financing, state machine, the fee and matching engines, and
 the hero lot with exact numbers (the cooperative is paid KES 1,723,241.34).
 
 ```bash
@@ -256,8 +275,8 @@ npm run e2e
 
 It resets the demo and plays every step through the real screens, then prints
 `PASS: hero-lot run of show`. `npm run e2e:membership` checks the membership
-application for all six types, including the refusals (missing fields, net
-worth below the minimum, ownership not adding up to 100%). `npm run e2e:funds` checks deposits, the bank's matching, funds on the bid form and both kinds of withdrawal. `npm run e2e:reserve` checks that buyers never see a reserve, that a bid below it is accepted, and that the lot closes as "Not sold" with the gap shown to the seller only. `npm run e2e:notify` checks the bell and inbox, a deposit's in-app, email and SMS messages in Swahili, locked mandatory events, one-time codes kept out of the inbox, and the exchange editing the event catalogue. `npm run e2e:reconcile` checks the scheduled run, automatic crediting, the two-person fix, the refused self-approval and the sign-off. `npm run e2e:commodity` adds maize through the admin screens, approves its
+application for all seven types, including the refusals (missing fields, net
+worth below the minimum, ownership not adding up to 100%). `npm run e2e:funds` checks deposits, the bank's matching, funds on the bid form and both kinds of withdrawal. `npm run e2e:reserve` checks that buyers never see a reserve, that a bid below it is accepted, and that the lot closes as "Not sold" with the gap shown to the seller only. `npm run e2e:notify` checks the bell and inbox, a deposit's in-app, email and SMS messages in Swahili, locked mandatory events, one-time codes kept out of the inbox, and the exchange editing the event catalogue. `npm run e2e:finance` checks the pledge request with consent, the loan-to-value limit, the lender's restricted view and receipt check, the lien blocking a listing, the value alert and the lender's sale consent and repayment. `npm run e2e:reconcile` checks the scheduled run, automatic crediting, the two-person fix, the refused self-approval and the sign-off. `npm run e2e:commodity` adds maize through the admin screens, approves its
 contract, checks the board, and delivers and receives a maize lot. To remake the backup recording, start the app
 with the normal delay (`npm start`), then run `npm run e2e:record`. The video
 is written to `e2e/recordings/`.

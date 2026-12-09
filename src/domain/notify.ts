@@ -19,7 +19,7 @@ interface Target { pid: string; as: string }
 export interface EventDef {
   code: string;
   label: string;
-  group: "Membership" | "Stock and receipts" | "Trading" | "Money" | "Market";
+  group: "Membership" | "Stock and receipts" | "Trading" | "Money" | "Financing" | "Market";
   /** Audit actions that raise it; an optional test on the event narrows it further. */
   actions: string[];
   when?: (e: AuditEvent, s: Store) => boolean;
@@ -266,6 +266,47 @@ export const EVENTS: EventDef[] = [
     message: (e, _s, _tg, lang) => {
       const x = after<{ ref: string; code: string }>(e);
       return sw(lang, { title: "KDCM one-time code", body: `${x.code} is your code for withdrawal ${x.ref}. Never share it.` }, { title: "Nambari ya siri ya KDCM", body: `${x.code} ni nambari yako ya utoaji ${x.ref}. Usiishiriki.` });
+    },
+  },
+  {
+    code: "pledge.update", label: "Pledge offered, approved or declined; sale consent; lender paid; lien released", group: "Financing",
+    actions: ["pledge.requested", "pledge.withdrawn", "pledge.approved", "pledge.declined", "pledge.claim_reported", "pledge.sale_consented", "pledge.paid_from_sale", "pledge.repaid", "pledge.released"],
+    options: { borrower: "Borrower (the receipt holder)", lender: "Lender" },
+    defaults: { channels: ["in_app", "email"], recipients: ["borrower", "lender"], mandatory: true },
+    resolve: (e) => {
+      const p = after<{ borrowerId: string; lenderId: string }>(e);
+      if (e.action === "pledge.requested" || e.action === "pledge.withdrawn") return t(p.lenderId, "lender");
+      if (["pledge.approved", "pledge.declined", "pledge.claim_reported", "pledge.sale_consented"].includes(e.action)) return t(p.borrowerId, "borrower");
+      return [...t(p.borrowerId, "borrower"), ...t(p.lenderId, "lender")];
+    },
+    message: (e, s, tg) => {
+      const p = after<{ ref: string; lotId: string; principal: number; amountDue: number; borrowerId: string; lenderId: string }>(e);
+      const link = tg.as === "lender" ? "/lender" : "/financing";
+      switch (e.action) {
+        case "pledge.requested": return { title: `Pledge request ${p.ref}: lot ${p.lotId}`, body: `${pname(s, p.borrowerId)} offers its receipt for lot ${p.lotId} and asks for ${usd(p.principal)}. Consent to show it to you is recorded.`, link };
+        case "pledge.withdrawn": return { title: `Pledge request ${p.ref} withdrawn`, body: `The borrower withdrew the request for lot ${p.lotId}; its consent has ended.`, link };
+        case "pledge.approved": return { title: `Pledge ${p.ref} approved: lot ${p.lotId} is pledged`, body: `${pname(s, p.lenderId)} approved ${usd(p.principal)}. The lot cannot be listed, transferred or pledged again until the lien is released.`, link };
+        case "pledge.declined": return { title: `Pledge request ${p.ref} declined`, body: `${pname(s, p.lenderId)}: ${e.note ?? ""}`, link };
+        case "pledge.claim_reported": return { title: `Amount due on ${p.ref}: ${usd(p.amountDue)}`, body: `${pname(s, p.lenderId)} reported the amount it is owed. Interest is set by the lender.`, link };
+        case "pledge.sale_consented": return { title: `You may sell lot ${p.lotId}`, body: `${pname(s, p.lenderId)} consents to a sale. It is paid ${usd(p.amountDue)} first from the proceeds; the balance is yours.`, link };
+        case "pledge.paid_from_sale": return { title: `${p.ref}: lender paid from the sale`, body: e.note ?? "", link };
+        case "pledge.repaid": return { title: `${p.ref} repaid: lien released on lot ${p.lotId}`, body: "The lender confirmed repayment. The receipt is free to list or pledge.", link };
+        default: return { title: `${p.ref}: lien released on lot ${p.lotId}`, body: e.note ?? "", link };
+      }
+    },
+  },
+  {
+    code: "pledge.alert", label: "Collateral value below the trigger; loan maturity near", group: "Financing",
+    actions: ["pledge.value_alert", "pledge.maturity_near"],
+    options: { borrower: "Borrower (the receipt holder)", lender: "Lender" },
+    defaults: { channels: ["in_app", "email", "sms"], recipients: ["borrower", "lender"], mandatory: true },
+    resolve: (e) => { const p = after<{ borrowerId: string; lenderId: string }>(e); return [...t(p.borrowerId, "borrower"), ...t(p.lenderId, "lender")]; },
+    message: (e, _s, tg, lang) => {
+      const p = after<{ ref: string; lotId: string }>(e);
+      const link = tg.as === "lender" ? "/lender" : "/financing";
+      return e.action === "pledge.value_alert"
+        ? sw(lang, { title: `Collateral alert on ${p.ref} (lot ${p.lotId})`, body: `${e.note}.`, link }, { title: `Tahadhari ya dhamana ${p.ref} (lot ${p.lotId})`, body: `Thamani ya kahawa iliyowekwa dhamana imeshuka. ${e.note}.`, link })
+        : { title: `${p.ref} matures soon`, body: `${e.note}. Repay, or agree a sale with the lender.`, link };
     },
   },
   {

@@ -8,7 +8,7 @@ const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? proces
 const BASE = arg("--base", "http://localhost:3000");
 const SHOTS = arg("--shots", null);
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
-const TYPES = ["producer", "trading", "broker", "warehouse", "certifier", "bank"];
+const TYPES = ["producer", "trading", "broker", "warehouse", "certifier", "bank", "lender"];
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
@@ -28,7 +28,7 @@ try {
   await page.waitForURL("**/membership");
   for (const t of TYPES) await tid(`type-${t}`).waitFor();
   await shot("overview");
-  log("landing page leads to the membership overview with six types");
+  log("landing page leads to the membership overview with seven types");
 
   // Choosing a type in the wizard.
   await tid("membership-apply").click();

@@ -17,6 +17,7 @@ import * as contracts from "../domain/commands/contracts";
 import * as sale from "../domain/commands/sale";
 import * as notifications from "../domain/commands/notifications";
 import * as recon from "../domain/commands/recon";
+import * as financing from "../domain/commands/financing";
 import * as listings from "../domain/commands/listings";
 import * as participants from "../domain/commands/participants";
 import * as settlement from "../domain/commands/settlement";
@@ -168,6 +169,17 @@ const COMMANDS: Record<string, Handler> = {
   "recon.approve": (c, a) => recon.approveFix(c, a.id),
   "recon.reject": (c, a) => recon.rejectFix(c, a.id, a.reason),
   "recon.signOff": (c, a) => recon.signOff(c, a.id),
+  "pledge.request": (c, a) => financing.requestPledge(c, { receiptId: a.receiptId, lenderId: a.lenderId, principal: Number(a.principal), maturity: a.maturity, consent: a.consent === true || a.consent === "yes" || a.consent === "on" }),
+  "pledge.withdraw": (c, a) => financing.withdrawPledge(c, a.id),
+  "pledge.approve": (c, a) => financing.approvePledge(c, a.id, { termsRef: a.termsRef, principal: a.principal === undefined || a.principal === "" ? undefined : Number(a.principal) }),
+  "pledge.decline": (c, a) => financing.declinePledge(c, a.id, a.reason),
+  "pledge.reportClaim": (c, a) => financing.reportClaim(c, a.id, Number(a.amount)),
+  "pledge.consentSale": (c, a) => financing.consentSale(c, a.id),
+  "pledge.confirmRepayment": (c, a) => financing.confirmRepayment(c, a.id),
+  "receipt.check": (c, a) => financing.checkReceipt(c, a.ref),
+  "financing.configure": (c, a) => financing.configureFinancing(c, a),
+  "financing.setPrice": (c, a) => financing.setCollateralPrice(c, a.grade, a.price),
+  "financing.revalue": (c) => financing.revalueNow(c),
 
 
   "funds.notifyDeposit": (c, a) => cash.notifyDeposit(c, { amount: Number(a.amount), clientId: a.clientId || undefined, reference: a.reference || undefined }),

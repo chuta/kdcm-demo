@@ -52,6 +52,17 @@ export const ACTIONS = {
   "recon.propose": ["bank", "admin"],
   "recon.approve": ["admin", "compliance"],
   "recon.signOff": ["admin", "compliance"],
+  // D53: warehouse receipt financing. KDCM records and enforces; lenders decide.
+  "pledge.request": ["cooperative", "buyer"],
+  "pledge.withdraw": ["cooperative", "buyer"],
+  "pledge.approve": ["lender"],
+  "pledge.decline": ["lender"],
+  "pledge.reportClaim": ["lender"],
+  "pledge.consentSale": ["lender"],
+  "pledge.confirmRepayment": ["lender"],
+  "receipt.check": ["lender", "admin", "compliance"],
+  "financing.configure": ["admin"],
+  "financing.revalue": ["admin"],
 } satisfies Record<string, Role[]>;
 
 export type Action = keyof typeof ACTIONS;
@@ -69,5 +80,6 @@ export const ROLE_LABELS: Record<Role, string> = {
   bank: "Settlement bank",
   admin: "Exchange administrator",
   compliance: "Compliance / risk officer",
+  lender: "Financing member (lender)",
   public: "Public",
 };

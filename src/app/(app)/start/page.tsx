@@ -40,6 +40,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ i
     { n: 16, role: "Buyer, seller and admin (optional)", href: "/lots/KD-0413", title: "Sealed reserve", detail: "As Daniel, KD-0413's reserve shows as sealed; bid US$285 and it is accepted without comment. Close Sale 49 as the admin: buyers and market data see only \"Not sold\". As Peter (Kiriti), the cooperative screen shows the best bid was US$5 below the reserve, and the reserve can now be changed for the next sale.", done: false },
     { n: 17, role: "Any member and admin (optional)", href: "/inbox", title: "Notifications", detail: "The bell shows each member's unread messages, raised by every change to their money, stock, orders or obligations. Mandatory events are locked on; members can choose Kiswahili. The admin's Notifications tab holds the event catalogue and the email and SMS delivery log.", done: false },
     { n: 18, role: "Exchange finance and the bank (optional)", href: "/reconciliation", title: "Daily reconciliation", detail: "Advance the clock past 17:00: the reconciliation runs with no one logged in, credits transfers that quote a member ID and queues the breaks (a wrong reference, a duplicate bank line, a receipt with no stock). The bank proposes each fix, exchange finance approves it, and the day is signed off only when the queue is empty.", done: false },
+    { n: 19, role: "Cooperative and lender (optional)", href: "/financing", title: "Warehouse receipt financing", detail: "As David, offer KD-0432 to Kilele Agri Finance with consent; as Wanjiru (lender), approve it and the lien is recorded, so the lot cannot be listed. Publish a lower AA price on Exchange admin, Financing and revalue: both are alerted. The lender consents to a sale of Ngare's pledged KD-0431 (it is paid first at settlement) or confirms a cash repayment.", done: false },
   ];
 
   const introLines = [
@@ -58,7 +59,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ i
         really is blocked. Use <b>Reset demo</b> between rehearsals.
       </Note>
       <Note>
-        How participants join: the <Link href="/membership" className="font-medium underline">membership pages</Link> show the six membership types and an
+        How participants join: the <Link href="/membership" className="font-medium underline">membership pages</Link> show the seven membership types and an
         application for each, with a sample for every demo persona. Applications there are not stored.
       </Note>
       <Card title="The hero-lot journey">

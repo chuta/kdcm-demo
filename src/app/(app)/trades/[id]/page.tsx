@@ -20,7 +20,7 @@ export default async function TradePage({ params }: { params: Promise<{ id: stri
           <KV items={[["Contract", note.contract], ["Lot", <LotLink key="l" id={note.lotId} />], ["Grade", note.grade], ["Quantity", `${note.bags} × ${unit}`], ["Price", `${money(note.price)} per ${unit}`], ["Value", money(note.value)], ["Buyer", note.buyer], ["Seller", note.seller], ["Broker", note.broker ?? "None (direct)"]]} />
         </Card>
         <Card title="Clearing and settlement" sim="Settlement bank and warehouse systems">
-          <KV items={[["Status", <Status key="s" s={st.status} />], ["Buyer payment", <span key="p"><Status s={st.paymentStatus} /> {st.bankRef}</span>], ["Seller delivery", <span key="d"><Status s={st.deliveryStatus} /> {st.releaseRef}</span>], ["Deadline (T+5)", dateTime(st.deadline)], ["Settled", dateTime(st.settledAt)], ["Cooperative payout", `${money(st.payoutUsd)} = ${kes(st.payoutKes)} at ${st.fxRate}`]]} />
+          <KV items={[["Status", <Status key="s" s={st.status} />], ["Buyer payment", <span key="p"><Status s={st.paymentStatus} /> {st.bankRef}</span>], ["Seller delivery", <span key="d"><Status s={st.deliveryStatus} /> {st.releaseRef}</span>], ["Deadline (T+5)", dateTime(st.deadline)], ["Settled", dateTime(st.settledAt)], ["Cooperative payout", `${money(st.payoutUsd)} = ${kes(st.payoutKes)} at ${st.fxRate}`], ...(st.lender ? [["Paid to the lender first", `${money(st.lender.paidUsd)} to ${s.get("participants", st.lender.id)?.name} (${st.lender.pledgeRef}); the cooperative receives ${money(st.payoutUsd - st.lender.paidUsd)}`] as [string, string]] : [])]} />
         </Card>
       </Grid>
       <Grid>

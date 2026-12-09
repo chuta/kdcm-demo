@@ -23,6 +23,8 @@ export const IDS = {
   compliance: "org-kdcm-compliance",
   sunrise: "org-sunrise",
   tana: "org-tana",
+  kilele: "org-kilele",
+  ziwa: "org-ziwa",
 } as const;
 
 export const USERS = {
@@ -43,6 +45,8 @@ export const USERS = {
   comp: "u-comp",
   sunrise: "u-sunrise",
   hassan: "u-hassan",
+  wanjiru: "u-wanjiru",
+  otieno: "u-otieno",
 } as const;
 
 const p = (id: string, name: string, role: Participant["role"], extra: Partial<Participant> = {}): Participant => ({
@@ -74,6 +78,9 @@ export const participants: Participant[] = [
   p(IDS.admin, "KDCM operations desk", "admin", { contactName: "Operations desk" }),
   p(IDS.compliance, "KDCM compliance", "compliance", { contactName: "Compliance officer" }),
   p(IDS.tana, "Tana Coffee Exporters Ltd", "buyer", { region: "Garissa", contactName: "Hassan A." }),
+  // D53: financing members. Invented names; licences and limits are illustrative.
+  p(IDS.kilele, "Kilele Agri Finance Ltd", "lender", { contactName: "Wanjiru N.", lender: { licenseRef: "CBK/MFB/2018/011", regulator: "Central Bank of Kenya", maxLtvPct: 60, consentRequired: true } }),
+  p(IDS.ziwa, "Ziwa Microfinance Bank", "lender", { region: "Kisumu", contactName: "Otieno P.", lender: { licenseRef: "CBK/MFB/2020/019", regulator: "Central Bank of Kenya", maxLtvPct: 50, consentRequired: true } }),
   p(IDS.sunrise, "Sunrise Agro Traders", "buyer", { status: "pending", contactName: "Sunrise desk", kyc: { result: "refer", ref: "KYC-SUNRISE-2611", checkedAt: "2026-12-05T07:00:00.000Z" } }),
 ];
 
@@ -95,6 +102,8 @@ export const users: User[] = [
   { id: USERS.fin, name: "Mercy A. (exchange finance)", participantId: IDS.admin, role: "admin" },
   { id: USERS.sunrise, name: "Sunrise desk", participantId: IDS.sunrise, role: "buyer" },
   { id: USERS.hassan, name: "Hassan A.", participantId: IDS.tana, role: "buyer" },
+  { id: USERS.wanjiru, name: "Wanjiru N.", participantId: IDS.kilele, role: "lender" },
+  { id: USERS.otieno, name: "Otieno P.", participantId: IDS.ziwa, role: "lender" },
 ];
 
 export const commodities: Commodity[] = [{ id: "com-coffee", name: "Coffee", unit: "50 kg bag", code: "COF", kgPerUnit: 50 }];
@@ -268,11 +277,13 @@ const BANK_ACCOUNTS: Record<string, BankAccountRef[] | undefined> = {
   ],
   [IDS.mombasa]: [{ id: "ba-mombasa-usd", bank: "Highlands Settlement Bank", accountName: "Mombasa Green Coffee Traders", number: "····2290", currency: "USD" }],
   [IDS.sunrise]: [{ id: "ba-sunrise-usd", bank: "Savannah Trust Bank", accountName: "Sunrise Agro Traders", number: "····7731", currency: "USD" }],
+  [IDS.kilele]: [{ id: "ba-kilele-usd", bank: "Highlands Settlement Bank", accountName: "Kilele Agri Finance Ltd", number: "····6620", currency: "USD" }],
+  [IDS.ziwa]: [{ id: "ba-ziwa-usd", bank: "Savannah Trust Bank", accountName: "Ziwa Microfinance Bank", number: "····3307", currency: "USD" }],
   [IDS.tana]: [{ id: "ba-tana-usd", bank: "Highlands Settlement Bank", accountName: "Tana Coffee Exporters Ltd", number: "····5108", currency: "USD" }],
 };
 
 /** Opening balances used while building history; reset to demo targets at the end. */
-export const accounts: Account[] = [IDS.nyeri, IDS.kiriti, IDS.ngare, IDS.tumaini, IDS.lakeBasin, IDS.easb, IDS.mombasa, IDS.sunrise, IDS.tana].map((pid) => ({
+export const accounts: Account[] = [IDS.nyeri, IDS.kiriti, IDS.ngare, IDS.tumaini, IDS.lakeBasin, IDS.easb, IDS.mombasa, IDS.sunrise, IDS.tana, IDS.kilele, IDS.ziwa].map((pid) => ({
   id: "acc-" + pid.slice(4),
   participantId: pid,
   currency: "USD",
@@ -311,13 +322,23 @@ export const config: MarketConfig = {
     killSwitch: false,
     innovationLayer: false,
   },
+  // D53: placeholders to confirm with KDCM and the pilot lender.
+  financing: {
+    maxLtvPct: 60,
+    haircutPct: { AA: 10, AB: 10, PB: 15, C: 20, "*": 25 },
+    alertLtvPct: 75,
+    cureDays: 5,
+    maturityNoticeDays: 5,
+    totalCapUsd: 150000,
+    perBorrowerCapUsd: 60000,
+  },
 };
 
 export function baseSnapshot(): Snapshot {
   return structuredClone({
     collections: {
       participants, users, commodities, categories, qualityParameters, schemes, certifications: [], lots: [], warehouses,
-      inventory: [], receipts: [], contracts, listings: [], sessions: [], orders: [], trades: [], settlements: [], saleResults: [], notifications: [], deliveries: [], statementLines: [], reconRuns: [], reconExceptions: [],
+      inventory: [], receipts: [], contracts, listings: [], sessions: [], orders: [], trades: [], settlements: [], saleResults: [], notifications: [], deliveries: [], statementLines: [], reconRuns: [], reconExceptions: [], pledges: [], pledgeValuations: [],
       accounts, accountEntries: [], holds: [], limits: [], alerts: [], brokerClients, deposits: [], withdrawals: [],
     },
     config,

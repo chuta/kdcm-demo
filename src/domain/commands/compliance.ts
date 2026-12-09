@@ -1,6 +1,7 @@
 // Risk limits, alert review, sandbox controls and the demo clock (M9, Sandbox controls).
 import { addDays, nextWorkingDay } from "../clock";
 import { Ctx } from "../context";
+import { revaluePledges } from "./financing";
 import { cutOffsBetween, runReconciliation } from "./recon";
 import { refuse } from "../errors";
 import type { LimitType, SandboxConfig, SurveillanceAlert, TradingLimit } from "../types";
@@ -64,6 +65,7 @@ export function runSweeps(ctx: Ctx) {
     sellerDecisionsLapsed: lapseSellerDecisions(ctx).length,
     certificationsExpiringSoon: warnExpiringCertifications(ctx),
     notificationsRetried: retryFailed(ctx.store, ctx.now()).retried,
+    pledgesRevalued: revaluePledges(ctx),
   };
 }
 

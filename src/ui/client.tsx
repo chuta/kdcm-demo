@@ -198,7 +198,7 @@ export function UserPicker({ users, current }: { users: { id: string; name: stri
 
 export const ROLE_HOME: Record<string, string> = {
   cooperative: "/cooperative", warehouse: "/warehouse", certifier: "/certification", buyer: "/buyer", broker: "/broker",
-  bank: "/bank", admin: "/admin", compliance: "/compliance", public: "/market",
+  bank: "/bank", admin: "/admin", compliance: "/compliance", lender: "/lender", public: "/market",
 };
 
 export function ResetButton() {

@@ -8,6 +8,7 @@ import { assertTransition } from "../stateMachines";
 import type { Settlement, SettlementStatus, WarehouseReceipt } from "../types";
 import { captureHold, credit, refund, releaseHold } from "./funds";
 import { refreshReceiptEncumbrance } from "./listings";
+import { lienOn, payLenderFirst } from "./financing";
 import { setInventoryState, setReceiptStatus } from "./warehouse";
 
 function setStatus(ctx: Ctx, s: Settlement, to: SettlementStatus, note: string, extra: Partial<Settlement> = {}): Settlement {
@@ -69,8 +70,10 @@ function complete(ctx: Ctx, s: Settlement): Settlement {
   setInventoryState(ctx, inv, "released", `Released to ${ctx.participant(trade.buyerId).name}`, { ownerId: trade.buyerId });
 
   const fullLot = !inv.parentId && receipt.bags === trade.bags;
+  // D53: pledged coffee pays the lender's recorded claim first, then the balance to the seller.
+  const split = payLenderFirst(ctx, receipt.id, trade.sellerNet, trade.ref, fullLot);
   if (fullLot) {
-    setReceiptStatus(ctx, receipt, "transferred", `Transferred to ${ctx.participant(trade.buyerId).name} on settlement of ${trade.ref}`, { holderId: trade.buyerId, encumbrance: null });
+    setReceiptStatus(ctx, ctx.get("receipts", receipt.id), "transferred", `Transferred to ${ctx.participant(trade.buyerId).name} on settlement of ${trade.ref}`, { holderId: trade.buyerId, encumbrance: null });
   } else {
     // DECISIONS D13: split the receipt. The buyer gets a new receipt for the traded bags.
     const child: WarehouseReceipt = {
@@ -87,15 +90,17 @@ function complete(ctx: Ctx, s: Settlement): Settlement {
       history: [ctx.history("issued", `Split from ${receipt.ref}`), ctx.history("transferred", `Transferred on settlement of ${trade.ref}`)],
     };
     ctx.save("receipts", child, "receipt.split");
-    ctx.save("receipts", { ...receipt, bags: receipt.bags - trade.bags }, "receipt.reduced", `${trade.bags} bags split to ${child.ref}`);
+    const cur = ctx.get("receipts", receipt.id);
+    ctx.save("receipts", { ...cur, bags: cur.bags - trade.bags }, "receipt.reduced", `${trade.bags} bags split to ${child.ref}`);
     refreshReceiptEncumbrance(ctx, receipt.id);
   }
 
-  credit(ctx, trade.sellerId, trade.sellerNet, trade.ref);
+  if (split.toLender > 0) credit(ctx, split.lenderId!, split.toLender, `${trade.ref} ${split.pledge!.ref}`);
+  if (split.toSeller > 0) credit(ctx, trade.sellerId, split.toSeller, trade.ref);
   // D52: fees and levies leave client funds for the house account, on the bank statement.
   const fees = cents(trade.buyerTotal - trade.sellerNet);
   if (fees > 0) bankLine(ctx, { bankRef: `HSB-FEE-${trade.ref.slice(-6)}`, amount: -fees, reference: trade.ref, narrative: "Trade fees and levies to the KDCM house account", source: "fee_sweep" });
-  return setStatus(ctx, s, "settled", "Payment and release both confirmed", { settledAt: ctx.now() });
+  return setStatus(ctx, s, "settled", "Payment and release both confirmed", { settledAt: ctx.now(), ...(split.toLender > 0 ? { lender: { id: split.lenderId!, pledgeRef: split.pledge!.ref, paidUsd: split.toLender } } : {}) });
 }
 
 /** Sweep run when the demo clock moves: unsettled trades past T+N fail. */
@@ -112,7 +117,9 @@ function failSettlement(ctx: Ctx, s: Settlement, reason: string): Settlement {
 
   const inv = ctx.get("inventory", trade.inventoryId);
   if (inv.state === "traded") {
-    setInventoryState(ctx, inv, "available", "Settlement failed; stock returned to seller");
+    const back = setInventoryState(ctx, inv, "available", "Settlement failed; stock returned to seller");
+    const lien = lienOn(ctx, ctx.get("receipts", ctx.get("listings", trade.listingId).receiptId));
+    if (lien && !inv.parentId) setInventoryState(ctx, back, "pledged", `Still pledged (${lien.ref})`);
     if (inv.parentId) {
       const parent = ctx.get("inventory", inv.parentId);
       ctx.save("inventory", { ...parent, bags: parent.bags + inv.bags, netKg: parent.netKg + inv.netKg }, "inventory.merged", `Merged back from ${inv.id}`);

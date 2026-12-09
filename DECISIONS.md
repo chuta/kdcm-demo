@@ -794,3 +794,57 @@ any change.
 - **Placeholders to confirm** with KDCM and the bank: the cut-off time, the
   tolerance, the alert thresholds, the levy remittance period and the
   statement format.
+
+### D53 Warehouse receipt financing, March phase (PRD v2, change 4)
+
+- **KDCM does not lend.** Lenders decide, set the interest and carry the
+  credit risk. KDCM records the pledge (lien), values the collateral from its
+  own prices, blocks dealing in pledged receipts and pays the lender first.
+- **Financing member.** A new role, "lender", with its licence and its own
+  loan-to-value limit inside the exchange maximum. Two invented lenders:
+  Kilele Agri Finance Ltd (Wanjiru N., 60%) and Ziwa Microfinance Bank
+  (Otieno P., 50%). The membership pages gain a seventh type, Financing
+  member, with licence evidence and due diligence.
+- **Request, consent, approval.** The receipt holder offers one receipt to
+  one lender and records consent for that lender to see it; the consent
+  reference is kept. Eligible: issued, unencumbered, held by the borrower,
+  stock available, every certification current, no open listing or other
+  request. The lender approves with its loan agreement reference (it may
+  approve less than asked) or declines with a reason; the borrower may
+  withdraw a request. Approval re-checks eligibility, the limit and the caps.
+- **The lien.** On approval the receipt becomes "pledged" (with the pledge as
+  its encumbrance) and the stock "pledged". A pledged receipt cannot be
+  listed, cancelled, transferred or pledged again. A receipt offered for
+  pledge cannot be listed either.
+- **Limits.** Collateral value = bags × KDCM reference price × (1 − haircut).
+  The reference price is one the exchange publishes for collateral, else the
+  grade's last cleared price, else the contract's reference price. Haircuts by
+  grade (AA and AB 10%, PB 15%, C 20%, others 25%) and the 60% maximum are
+  configuration. Sandbox caps: US$150,000 pledged in total, US$60,000 per
+  borrower.
+- **Amount due** is what the lender reports (principal plus its own
+  interest); KDCM calculates no interest.
+- **Monitoring.** Live pledges are revalued once a working day when the demo
+  clock moves, or on demand. Above 75% loan-to-value the pledge goes on value
+  alert with 5 working days to top up or repay, and a surveillance alert is
+  raised; it clears when the value recovers. Borrower and lender are reminded
+  5 working days before maturity. Both alerts are mandatory notifications
+  (in-app, email, SMS).
+- **Endings.** Sale before maturity: the lender consents, the borrower lists
+  the lot, and settlement pays the lender's claim first and the balance to the
+  seller, then releases the lien. If the claim exceeds the proceeds of a full
+  sale, the lien is released and the remainder is unsecured between lender and
+  borrower; after a partial sale the rest stays pledged. A listing that ends
+  unsold, or a failed settlement, returns the lot to pledged. Cash repayment:
+  the lender confirms and the lien is released.
+- **Lender view.** A lender sees only pledges and requests addressed to it;
+  any other pledge reads as not found. The receipt check gives any approved
+  lender a receipt's lot, grade, bags, warehouse and whether it is pledged or
+  offered, never the holder or the lender, and each check is audited.
+- **Reconciliation** (D52) counts pledged receipts and stock in the
+  receipts check.
+- **Not built (sandbox phase and later):** loan payouts through KDCM,
+  default and enforcement sale, top-up of collateral, registration and
+  financing fees, a lender API and reporting to lenders and the CMA. The
+  pilot lender, its limits and the Warehouse Receipt System Act's treatment
+  of pledges are open questions; every figure here is a placeholder.

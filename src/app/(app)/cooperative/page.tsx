@@ -18,7 +18,7 @@ export default async function Cooperative() {
   const trades = s.list("trades").filter((t) => t.sellerId === me.id).sort((a, b) => b.executedAt.localeCompare(a.executedAt));
   const account = s.list("accounts").find((a) => a.participantId === me.id);
   const results = s.list("saleResults").filter((r) => r.sellerId === me.id).sort((a, b) => b.at.localeCompare(a.at));
-  const kesPaid = s.list("settlements").filter((st) => st.status === "settled" && trades.some((t) => t.id === st.tradeId)).reduce((a, st) => a + st.payoutKes, 0);
+  const kesPaid = s.list("settlements").filter((st) => st.status === "settled" && trades.some((t) => t.id === st.tradeId)).reduce((a, st) => a + st.payoutKes - (st.lender ? st.lender.paidUsd * st.fxRate : 0), 0);
   const allLots = s.list("lots").map((l) => Number(l.id.match(/(\d+)$/)?.[1] ?? 0));
   const nextLotId = `KD-${String(Math.max(0, ...allLots) + 1).padStart(4, "0")}`;
   const products = s.list("categories").map((c) => {
@@ -142,7 +142,7 @@ export default async function Cooperative() {
             return [
               t.ref, <LotLink key="l" id={t.lotId} />, s.get("participants", t.buyerId)!.name, `${t.bags} × ${money(t.price)}`, money(t.value),
               money(t.value - t.sellerNet), money(t.sellerNet),
-              <b key="k" className={st.status === "settled" ? "text-emerald-800" : "text-stone-500"}>{kes(st.payoutKes)}</b>,
+              <b key="k" className={st.status === "settled" ? "text-emerald-800" : "text-stone-500"}>{kes(st.payoutKes - (st.lender ? st.lender.paidUsd * st.fxRate : 0))}{st.lender && <span className="block text-[11px] font-normal text-stone-500">after {money(st.lender.paidUsd)} to the lender</span>}</b>,
               <span key="s" className="flex flex-col gap-0.5"><Status s={st.status} /><span className="text-xs text-stone-500">{st.status === "settled" ? `paid ${dateTime(st.settledAt)}` : `due by ${dateTime(st.deadline)}`}</span></span>,
               <Link key="n" href={`/trades/${t.id}`} className="text-xs text-emerald-800 underline">Contract note</Link>,
             ];

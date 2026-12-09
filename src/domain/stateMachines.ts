@@ -15,8 +15,8 @@ export const MACHINES = {
     received: { in_certification: "warehouse sends for certification" },
     in_certification: { available: "required certification approved", rejected: "required certification rejected" },
     available: { reserved: "listing published", pledged: "pledged to lender" },
-    pledged: { available: "pledge released" },
-    reserved: { available: "listing withdrawn, expired or filled elsewhere", traded: "trade executed" },
+    pledged: { available: "pledge released", reserved: "listed with the lender's consent (D53)" },
+    reserved: { available: "listing withdrawn, expired or filled elsewhere", traded: "trade executed", pledged: "listing ended; the lien remains (D53)" },
     // traded -> available is DECISIONS D14: a failed settlement returns stock to the seller.
     traded: { released: "settlement complete", available: "settlement failed" },
     released: {},
@@ -30,8 +30,9 @@ export const MACHINES = {
     expired: {},
   },
   receipt: {
-    issued: { encumbered: "listed or pledged", cancelled: "admin cancels" },
-    encumbered: { issued: "encumbrance released", transferred: "settled to buyer", cancelled: "admin cancels" },
+    issued: { encumbered: "listed", pledged: "lender approves a pledge (D53)", cancelled: "admin cancels" },
+    pledged: { issued: "lien released after the lender is paid", encumbered: "listed with the lender's consent" },
+    encumbered: { issued: "encumbrance released", pledged: "listing ended; the lien remains", transferred: "settled to buyer", cancelled: "admin cancels" },
     transferred: { cancelled: "admin cancels" },
     cancelled: {},
   },

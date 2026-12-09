@@ -60,6 +60,7 @@ const TONES: Record<string, string> = {
 
 const STATUS_TONE: Record<string, keyof typeof TONES> = {
   sold: "green", not_sold: "grey", awaiting_seller: "amber",
+  pledged: "violet", requested: "amber", active: "green", alert: "red", declined: "grey",
   approved: "green", available: "green", issued: "green", published: "green", open: "green", settled: "green", filled: "blue", transferred: "blue", released: "blue", traded: "blue", confirmed: "green", pass: "green", closed: "grey",
   pending: "amber", pending_approval: "amber", in_certification: "amber", info_requested: "amber", submitted: "amber", processing: "amber", reserved: "violet", encumbered: "violet", received: "amber", partially_filled: "amber", refer: "amber", draft: "grey",
   rejected: "red", suspended: "red", expired: "red", failed: "red", disputed: "red", halted: "red", cancelled: "grey", withdrawn: "grey", superseded: "grey", fail: "red", high: "red", medium: "amber", low: "grey",

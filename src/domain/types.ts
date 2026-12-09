@@ -13,6 +13,7 @@ export const ROLES = [
   "bank",
   "admin",
   "compliance",
+  "lender",
   "public",
 ] as const;
 export type Role = (typeof ROLES)[number];
@@ -34,6 +35,8 @@ export interface Participant {
   kyc?: { result: KycResult; ref: string; checkedAt: ISODate };
   /** D51: notification preferences. `off` lists "event:channel" pairs the member switched off. */
   notificationPrefs?: { lang?: "en" | "sw"; off?: string[]; digest?: boolean };
+  /** D53: a financing member's licence and its own loan-to-value limit (within the exchange maximum). */
+  lender?: { licenseRef: string; regulator: string; maxLtvPct: number; consentRequired: true };
 }
 
 export interface User {
@@ -197,7 +200,7 @@ export interface InventoryRecord {
   movements: Movement[];
 }
 
-export type ReceiptStatus = "issued" | "encumbered" | "transferred" | "cancelled";
+export type ReceiptStatus = "issued" | "pledged" | "encumbered" | "transferred" | "cancelled";
 
 export interface WarehouseReceipt {
   id: string;
@@ -209,6 +212,8 @@ export interface WarehouseReceipt {
   bags: number;
   status: ReceiptStatus;
   encumbrance: { type: "listing" | "pledge"; id: string } | null;
+  /** D53: the active pledge (lien). Stays set while a consented listing or sale is under way. */
+  pledgeId?: string;
   parentReceiptId?: string;
   history: StatusHistoryEntry<ReceiptStatus>[];
 }
@@ -382,6 +387,8 @@ export interface Settlement {
   settledAt?: ISODate;
   payoutUsd: number;
   payoutKes: number;
+  /** D53: paid to the seller's lender first from the proceeds of pledged coffee. */
+  lender?: { id: string; pledgeRef: string; paidUsd: number };
   fxRate: number;
   disputeNote?: string;
   history: StatusHistoryEntry<SettlementStatus>[];
@@ -474,7 +481,7 @@ export interface TradingLimit {
   commodityId?: string;
 }
 
-export type AlertRule = "self_trade" | "price_deviation" | "limit_breach" | "settlement_failed";
+export type AlertRule = "self_trade" | "price_deviation" | "limit_breach" | "settlement_failed" | "pledge_value";
 
 export interface SurveillanceAlert {
   id: string;
@@ -530,6 +537,64 @@ export interface MarketConfig {
   notificationEvents?: Record<string, Partial<NotificationEventSettings>>;
   /** D52: automatic daily reconciliation. */
   recon?: ReconConfig;
+  /** D53: warehouse receipt financing. */
+  financing?: FinancingConfig;
+}
+
+// ---------- Warehouse receipt financing (D53) ----------
+
+export interface FinancingConfig {
+  maxLtvPct: number; // the exchange maximum; each lender sets its own within it
+  haircutPct: Record<string, number>; // valuation haircut by grade; "*" for any other grade
+  alertLtvPct: number; // a pledge whose loan-to-value rises above this raises an alert
+  cureDays: number; // working days to top up or repay after an alert
+  maturityNoticeDays: number; // working days before maturity that borrower and lender are reminded
+  totalCapUsd: number; // sandbox cap on total pledged (principal of active pledges)
+  perBorrowerCapUsd: number; // sandbox cap per borrower
+  /** Collateral reference prices the exchange publishes by grade (US$/bag); otherwise the last cleared price. */
+  priceOverrides?: Record<string, number>;
+}
+
+export type PledgeStatus = "requested" | "declined" | "withdrawn" | "active" | "alert" | "released";
+
+export interface Pledge {
+  id: string;
+  ref: string; // PL-2026-000001
+  receiptId: string;
+  lotId: string;
+  grade: string;
+  bags: number;
+  borrowerId: string;
+  lenderId: string;
+  principal: number; // US$, decided by the lender; KDCM does not lend
+  maturity: ISODate;
+  consentRef: string; // the borrower's recorded consent to show this receipt to this lender
+  consentAt: ISODate;
+  termsRef?: string; // the lender's loan agreement reference
+  valueAtApproval?: number; // collateral value after haircut
+  ltvPct?: number; // principal / collateral value at approval
+  amountDue: number; // as last reported by the lender (interest is the lender's)
+  amountDueAt: ISODate;
+  saleConsent?: { by: string; at: ISODate };
+  paidToLender?: number; // paid from a sale, first
+  cureBy?: ISODate; // set by a value alert
+  maturityNoticeSent?: boolean;
+  status: PledgeStatus;
+  ending?: "repaid" | "sale";
+  releasedAt?: ISODate;
+  history: StatusHistoryEntry<PledgeStatus>[];
+}
+
+export interface PledgeValuation {
+  id: string;
+  pledgeId: string;
+  valuedAt: ISODate;
+  referencePrice: number;
+  haircutPct: number;
+  collateralValue: number;
+  amountDue: number;
+  ltvNowPct: number;
+  alertRaised: boolean;
 }
 
 // ---------- Reconciliation (D52) ----------

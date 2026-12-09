@@ -174,14 +174,14 @@ export function runReconciliation(ctx: Ctx, trigger: "scheduled" | "on_demand"):
   }
 
   // 4. Receipts and stock.
-  for (const r of ctx.filter("receipts", (r) => r.status === "issued" || r.status === "encumbered")) {
+  for (const r of ctx.filter("receipts", (r) => r.status === "issued" || r.status === "encumbered" || r.status === "pledged")) {
     const inv = ctx.store.get("inventory", r.inventoryId);
     if (!inv || ["released", "rejected"].includes(inv.state) || inv.bags < r.bags) {
       found.push({ type: "receipt_no_stock", ref: r.ref, amount: 0, detail: `Receipt ${r.ref} (${r.bags} bags, lot ${r.lotId}) has no matching stock${inv ? `: inventory is ${inv.state.replace(/_/g, " ")} with ${inv.bags} bags` : ""}.` });
     }
   }
   for (const inv of ctx.filter("inventory", (i) => ["available", "reserved", "pledged"].includes(i.state) && i.bags > 0)) {
-    if (!ctx.find("receipts", (r) => r.inventoryId === inv.id && ["issued", "encumbered"].includes(r.status))) {
+    if (!ctx.find("receipts", (r) => r.inventoryId === inv.id && ["issued", "encumbered", "pledged"].includes(r.status))) {
       found.push({ type: "stock_no_receipt", ref: inv.id, amount: 0, detail: `${inv.bags} bags of lot ${inv.lotId} (${inv.state}) have no electronic warehouse receipt.` });
     }
   }

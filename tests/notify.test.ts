@@ -22,7 +22,7 @@ describe("D51: the event catalogue", () => {
   });
   it("money, obligations, suspensions, halts and one-time codes are mandatory by default", () => {
     const mandatory = EVENTS.filter((e) => e.defaults.mandatory).map((e) => e.code).sort();
-    expect(mandatory).toEqual(["funds.movement", "market.halt", "membership.suspension", "payment.update", "payout.sent", "reconciliation.break", "security.code"].sort());
+    expect(mandatory).toEqual(["funds.movement", "market.halt", "membership.suspension", "payment.update", "payout.sent", "pledge.alert", "pledge.update", "reconciliation.break", "security.code"].sort());
   });
 });
 

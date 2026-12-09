@@ -4,7 +4,7 @@ import type {
   Account, AccountEntry, AuditEvent, BrokerClient, CertificationRecord, CertificationScheme, Commodity,
   CommodityLot, ContractSpec, Deposit, FundsHold, InventoryRecord, Listing, MarketConfig, Order, Participant,
   ProductCategory, QualityParameter, Settlement, SurveillanceAlert, Trade, TradingLimit, TradingSession,
-  User, Warehouse, WarehouseReceipt, Withdrawal, SaleResult, Notification, Delivery, BankStatementLine, ReconciliationRun, ReconciliationException,
+  User, Warehouse, WarehouseReceipt, Withdrawal, SaleResult, Notification, Delivery, BankStatementLine, ReconciliationRun, ReconciliationException, Pledge, PledgeValuation,
 } from "./types";
 
 export interface Collections {
@@ -39,12 +39,14 @@ export interface Collections {
   statementLines: BankStatementLine;
   reconRuns: ReconciliationRun;
   reconExceptions: ReconciliationException;
+  pledges: Pledge;
+  pledgeValuations: PledgeValuation;
 }
 export type CollectionName = keyof Collections;
 export const COLLECTION_NAMES: CollectionName[] = [
   "participants", "users", "commodities", "categories", "qualityParameters", "schemes", "certifications",
   "lots", "warehouses", "inventory", "receipts", "contracts", "listings", "sessions", "orders", "trades",
-  "settlements", "accounts", "accountEntries", "holds", "limits", "alerts", "brokerClients", "deposits", "withdrawals", "saleResults", "notifications", "deliveries", "statementLines", "reconRuns", "reconExceptions",
+  "settlements", "accounts", "accountEntries", "holds", "limits", "alerts", "brokerClients", "deposits", "withdrawals", "saleResults", "notifications", "deliveries", "statementLines", "reconRuns", "reconExceptions", "pledges", "pledgeValuations",
 ];
 
 export interface Store {

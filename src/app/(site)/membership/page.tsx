@@ -49,7 +49,7 @@ export default function Membership() {
         <div className="mx-auto max-w-[1320px] px-6 py-20 lg:px-10">
           <div className="max-w-2xl">
             <p className="text-sm font-semibold text-emerald-700">Membership types</p>
-            <h2 className="mt-3 text-4xl font-semibold tracking-tight">Six ways to take part</h2>
+            <h2 className="mt-3 text-4xl font-semibold tracking-tight">Seven ways to take part</h2>
             <p className="mt-4 text-lg text-stone-600">
               What a member may do on the exchange depends on its membership. Every application carries a {kes(APPLICATION_FEE_KES)} processing fee.
             </p>

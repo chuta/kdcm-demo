@@ -337,6 +337,46 @@ export const MEMBER_TYPES: MemberType[] = [
       },
     },
   },
+  {
+    id: "lender",
+    code: "FM",
+    name: "Financing member",
+    role: "Lender",
+    who: "Banks, microfinance institutions and development lenders that lend against electronic warehouse receipts.",
+    can: ["Receive pledge requests from receipt holders who consent", "Approve or decline loans and record the lien", "Check any receipt by number", "Be paid first from the sale of pledged coffee"],
+    cannot: ["Trade on the exchange", "See receipts not pledged or offered to it", "Ask KDCM to lend or to guarantee a loan"],
+    requirements: ["Licence from the Central Bank of Kenya, or registration for development lenders", "Credit policy for warehouse receipt lending", "Due diligence on its directors and owners", "AML/CFT policy", "Completed KDCM onboarding training"],
+    fees: { admission: 150_000, annual: 75_000 },
+    regulator: { name: "Central Bank of Kenya", check: "Lending licence confirmed" },
+    entityTypes: ["Commercial bank", "Microfinance bank", "Development finance institution", "SACCO"],
+    fields: [
+      { key: "licence", label: "Licence or registration number", type: "text", required: true },
+      { key: "maxLtv", label: "Your maximum loan-to-value (%)", type: "number", required: true, check: "positive", hint: "Within the exchange maximum (60% in the sandbox)" },
+      { key: "commodities", label: "Commodities you lend against", type: "multi", options: ["Coffee", "Maize", "Other"], required: true },
+      { key: "creditContact", label: "Credit desk email", type: "email", required: true, check: "email" },
+    ],
+    docs: [...COMMON_DOCS, { id: "licence", label: "Lending licence or registration", required: true }, { id: "credit", label: "Credit policy for warehouse receipt lending", required: true }, { id: "aml", label: "AML/CFT policy", required: true }],
+    userRoles: ["Credit officer", "Approver", "Collateral monitor"],
+    trades: false,
+    persona: {
+      user: "Wanjiru N.",
+      title: "Kilele Agri Finance Ltd",
+      sample: {
+        values: {
+          legalName: "Kilele Agri Finance Ltd", entityType: "Microfinance bank", regNo: "CPR/KILELE/2018", kraPin: "P051418823K", yearEstablished: "2018",
+          county: "Nairobi", address: "Kilimani, Nairobi", postal: "P.O. Box 41882-00100 Nairobi", website: "",
+          licence: "CBK/MFB/2018/011", maxLtv: "60", commodities: ["Coffee", "Maize"], creditContact: "credit@example.org",
+        },
+        contact: { name: "Wanjiru N.", position: "Head of agri lending", idNumber: "24418770", email: "kilele@example.org", phone: "+254 722 418 823" },
+        signatories: [
+          { name: "Wanjiru N.", position: "Head of agri lending", idNumber: "24418770", email: "kilele@example.org" },
+          { name: "Samson K.", position: "Chief executive", idNumber: "15530921", email: "ceo.kilele@example.org" },
+        ],
+        owners: [{ name: "Kilele Holdings Ltd (illustrative)", nationality: "Kenyan", share: "100" }],
+        users: [{ name: "Wanjiru N.", email: "kilele@example.org", role: "Approver" }, { name: "Mark O.", email: "credit@example.org", role: "Credit officer" }],
+      },
+    },
+  },
 ];
 
 export const memberType = (id: string | undefined) => MEMBER_TYPES.find((t) => t.id === id);

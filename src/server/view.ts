@@ -9,7 +9,7 @@ import { requireUser } from "./session";
 
 const DEFAULT_PERSONA: Record<Role, string> = {
   cooperative: "u-grace", warehouse: "u-samuel", certifier: "u-joyce", buyer: "u-daniel", broker: "u-brian",
-  bank: "u-esther", admin: "u-ops", compliance: "u-comp", public: "u-ops",
+  bank: "u-esther", admin: "u-ops", compliance: "u-comp", lender: "u-wanjiru", public: "u-ops",
 };
 
 /**
