@@ -269,6 +269,18 @@ export const EVENTS: EventDef[] = [
     },
   },
   {
+    code: "reconciliation.break", label: "Reconciliation break needs attention (large or ageing)", group: "Money",
+    actions: ["recon.alert"],
+    options: { finance: "Exchange finance", compliance: "Compliance" },
+    defaults: { channels: ["in_app", "email"], recipients: ["finance", "compliance"], mandatory: true },
+    resolve: (_e, s) => s.list("participants").flatMap((p): Target[] =>
+      p.role === "admin" ? [{ pid: p.id, as: "finance" }] : p.role === "compliance" ? [{ pid: p.id, as: "compliance" }] : []),
+    message: (e) => {
+      const x = after<{ ref: string; type: string }>(e);
+      return { title: `Reconciliation break: ${x.type.replace(/_/g, " ")}`, body: `${e.note ?? "A break needs attention"} (${x.ref}). Open the reconciliation screen for the details.`, link: "/reconciliation" };
+    },
+  },
+  {
     code: "market.halt", label: "Trading halted or resumed; participant default", group: "Market",
     actions: ["session.halted", "session.resumed", "market.kill_switch_on", "market.kill_switch_off", "participant.defaulted"],
     options: { members: "All members" },

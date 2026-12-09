@@ -20,6 +20,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ kind: s
       case "certifications": return certificationReport(s);
       case "participants": return participantActivity(s);
       case "sales": return s.list("saleResults").map((r) => ({ sale: r.sessionName, lot: r.lotId, seller: s.get("participants", r.sellerId)?.name, outcome: r.outcome, bagsOffered: r.bagsOffered, bagsSold: r.bagsSold, clearingPrice: r.clearingPrice ?? "", bestBid: r.bestBid ?? "", reserve: r.reserve, decision: r.decision ?? "", at: r.at }));
+      case "reconciliation": return s.list("reconExceptions").map((x) => ({ ref: x.ref, type: x.type, check: x.check, amount: x.amount, account: x.accountId ?? "", status: x.status, raisedAt: x.raisedAt, run: x.runId, detail: x.detail, proposedAction: x.proposal?.action ?? "", proposedBy: x.proposal?.by ?? "", reason: x.proposal?.reason ?? "", approvedBy: x.approvedBy ?? "", approvedAt: x.approvedAt ?? "", resolution: x.resolution ?? "" }));
+      case "statement": return s.list("statementLines").map((l) => ({ bankRef: l.bankRef, valueDate: l.valueDate, amount: l.amount, currency: l.currency, reference: l.reference, narrative: l.narrative, source: l.source, status: l.status, matchedTo: l.matchedTo ?? "", note: l.matchNote ?? "" }));
       default: return [];
     }
   })();

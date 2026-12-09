@@ -4,7 +4,7 @@ export function cents(n: number): number {
 }
 
 export function usd(n: number): string {
-  return "US$" + n.toLocaleString("en-US", { minimumFractionDigits: n % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 });
+  return (n < 0 ? "−" : "") + "US$" + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: n % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 });
 }
 
 export function kes(n: number): string {

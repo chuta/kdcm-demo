@@ -176,6 +176,22 @@ obligations sends it a message (DECISIONS D51).
    catalogue (channels, recipients, mandatory: configuration, not code) and the
    delivery log, with retries.
 
+### Daily reconciliation (optional segment)
+
+The reconciliation runs by itself at 17:00 on the demo clock (DECISIONS D52).
+
+1. As **Daniel**, send a transfer and change the reference by one character.
+   As **Esther**, the bank page shows it as "Unmatched reference", with no
+   button to credit it.
+2. As the **admin**, **Sandbox controls → Advance clock**. Switch to **Mercy A.
+   (exchange finance)** and open **Reconciliation**: the report says the run
+   was scheduled with no one logged in, transfers quoting a member ID were
+   credited, and the breaks are queued. **Sign off the day** is refused.
+3. As **Esther**, propose a fix for Daniel's transfer (credit a member, with a
+   reason). As **Mercy**, approve it; the money moves only now. Mercy cannot
+   approve a fix she proposed herself.
+4. Resolve or explain the rest, then **Sign off the day**.
+
 ### Switching roles
 
 There is no login. Choose a demo user from the picker in the top bar; their
@@ -210,7 +226,7 @@ browser test below.
 npm test
 ```
 
-72 unit tests: every rule, including price limits, buyer default, adding a commodity, deposits and withdrawals, state machine, the fee and matching engines, and
+100 unit tests: every rule, including price limits, buyer default, adding a commodity, deposits and withdrawals, sealed reserves, notifications, reconciliation, state machine, the fee and matching engines, and
 the hero lot with exact numbers (the cooperative is paid KES 1,723,241.34).
 
 ```bash
@@ -241,7 +257,7 @@ npm run e2e
 It resets the demo and plays every step through the real screens, then prints
 `PASS: hero-lot run of show`. `npm run e2e:membership` checks the membership
 application for all six types, including the refusals (missing fields, net
-worth below the minimum, ownership not adding up to 100%). `npm run e2e:funds` checks deposits, the bank's matching, funds on the bid form and both kinds of withdrawal. `npm run e2e:reserve` checks that buyers never see a reserve, that a bid below it is accepted, and that the lot closes as "Not sold" with the gap shown to the seller only. `npm run e2e:notify` checks the bell and inbox, a deposit's in-app, email and SMS messages in Swahili, locked mandatory events, one-time codes kept out of the inbox, and the exchange editing the event catalogue. `npm run e2e:commodity` adds maize through the admin screens, approves its
+worth below the minimum, ownership not adding up to 100%). `npm run e2e:funds` checks deposits, the bank's matching, funds on the bid form and both kinds of withdrawal. `npm run e2e:reserve` checks that buyers never see a reserve, that a bid below it is accepted, and that the lot closes as "Not sold" with the gap shown to the seller only. `npm run e2e:notify` checks the bell and inbox, a deposit's in-app, email and SMS messages in Swahili, locked mandatory events, one-time codes kept out of the inbox, and the exchange editing the event catalogue. `npm run e2e:reconcile` checks the scheduled run, automatic crediting, the two-person fix, the refused self-approval and the sign-off. `npm run e2e:commodity` adds maize through the admin screens, approves its
 contract, checks the board, and delivers and receives a maize lot. To remake the backup recording, start the app
 with the normal delay (`npm start`), then run `npm run e2e:record`. The video
 is written to `e2e/recordings/`.

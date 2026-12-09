@@ -1,7 +1,8 @@
 import { ActionButton } from "@/ui/client";
 import { dateTime, money } from "@/ui/format";
 import { Card, LotLink, Note, Page, Sim, Status, Table, ViewingNote } from "@/ui/kit";
-import type { ReconciliationResult } from "@/domain/queries";
+import { depositReference } from "@/domain/commands/cash";
+import Link from "next/link";
 import { workspace } from "@/server/view";
 
 export default async function Bank() {
@@ -13,8 +14,9 @@ export default async function Bank() {
   const deposits = s.list("deposits").sort((a, b) => (a.status === b.status ? b.ref.localeCompare(a.ref) : a.status === "incoming" ? -1 : 1)).slice(0, 10);
   const withdrawals = s.list("withdrawals").filter((x) => x.status === "completed").sort((a, b) => b.ref.localeCompare(a.ref)).slice(0, 10);
   const bankAccount = (pid: string, id: string) => accounts.find((a) => a.participantId === pid)?.bankAccounts?.find((b) => b.id === id);
-  const lastRecon = s.listAudit().filter((e) => e.action === "bank.reconciliation_run").at(-1);
-  const recon = lastRecon?.after as ReconciliationResult | undefined;
+  const run = s.list("reconRuns").sort((a, b) => b.at.localeCompare(a.at))[0];
+  const openBreaks = s.list("reconExceptions").filter((x) => x.status === "open" || x.status === "proposed");
+  const quotesMember = (d: { participantId: string; reference: string }) => d.reference === depositReference(s, d.participantId);
 
   return (
     <Page title={<>Settlement bank <Sim what="Settlement bank and payment rails" /></> } subtitle={`${me.name} (simulated) · segregated client accounts, payment confirmation, daily reconciliation`}>
@@ -34,9 +36,9 @@ export default async function Bank() {
         <Table
           empty="No transfers."
           head={["Transfer", "From", "Reference quoted", "Amount", "Received", "Status", ""]}
-          rows={deposits.map((d) => [d.ref, d.payer, <span key="r" className="font-mono">{d.reference}</span>, money(d.amount), dateTime(d.receivedAt), <Status key="s" s={d.status === "incoming" ? "to match" : "credited"} tone={d.status === "incoming" ? "amber" : "green"} />, d.status === "incoming" ? <ActionButton key="a" cmd="funds.creditDeposit" args={{ id: d.id }} label="Match and credit" kind="primary" success={`${d.ref} credited to ${d.payer}.`} testId={`credit-${d.ref}`} /> : null])}
+          rows={deposits.map((d) => [d.ref, d.payer, <span key="r" className="font-mono">{d.reference}</span>, money(d.amount), dateTime(d.receivedAt), <Status key="s" s={d.status === "incoming" ? "to match" : d.status} tone={d.status === "incoming" ? "amber" : d.status === "returned" ? "grey" : "green"} />, d.status !== "incoming" ? null : quotesMember(d) ? <ActionButton key="a" cmd="funds.creditDeposit" args={{ id: d.id }} label="Match and credit" kind="primary" success={`${d.ref} credited to ${d.payer}.`} testId={`credit-${d.ref}`} /> : <Link key="a" href="/reconciliation" className="text-xs font-medium text-amber-800 underline" data-testid={`unmatched-${d.ref}`}>Unmatched reference: in the exceptions queue</Link>])}
         />
-        <p className="mt-2 text-xs text-stone-500">A transfer is matched by the member ID quoted as its reference, then credited to that member&apos;s segregated account.</p>
+        <p className="mt-2 text-xs text-stone-500">A transfer is matched by the member ID quoted as its reference, then credited to that member&apos;s segregated account. The daily reconciliation credits these automatically; a transfer with any other reference waits in the exceptions queue for a two-person fix.</p>
       </Card>
       <Card title="Withdrawals paid">
         <Table
@@ -51,15 +53,11 @@ export default async function Bank() {
           rows={accounts.map((a) => [a.id, name(a.participantId), money(a.balance), money(a.held), money(a.balance - a.held)])}
         />
       </Card>
-      <Card title="Daily reconciliation" actions={<ActionButton cmd="bank.reconcile" label="Run reconciliation" kind="primary" success="Reconciliation complete." testId="reconcile" />}>
-        {!recon ? <p className="text-sm text-stone-500">Not run yet today.</p> : (
-          <div className="space-y-3">
-            <p className="text-sm">Run {dateTime(lastRecon!.at)} for {recon.date}: {recon.accounts.filter((a) => a.ok).length} of {recon.accounts.length} accounts agree with the ledger.</p>
-            {recon.exceptions.length === 0 ? <Note tone="green">No exceptions.</Note> : (
-              <Table head={["Exception", "Account", "Reference", "Amount", "Detail"]} rows={recon.exceptions.map((e) => [<Status key="k" s={e.kind} tone="amber" />, e.accountId, e.ref, money(e.amount), e.detail])} />
-            )}
-          </div>
+      <Card title="Daily reconciliation" actions={<Link href="/reconciliation" className="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm" data-testid="reconcile">Open reconciliation</Link>}>
+        {!run ? <p className="text-sm text-stone-500">No run yet.</p> : (
+          <p className="text-sm">Last run {run.ref} for {run.runDate} ({run.trigger === "scheduled" ? "scheduled" : "on demand"}, {dateTime(run.at)}): {run.newExceptions} new break(s), {openBreaks.length} open or awaiting approval. {run.status === "signed_off" ? "Signed off." : "Awaiting sign-off by exchange finance."}</p>
         )}
+        {openBreaks.length > 0 && <div className="mt-2"><Note tone="amber">{openBreaks.length} break(s) need a fix. The bank proposes; exchange finance approves.</Note></div>}
       </Card>
     </Page>
   );

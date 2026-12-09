@@ -48,6 +48,10 @@ export const ACTIONS = {
   "clock.advance": ["admin"],
   "notifications.read": ["cooperative", "warehouse", "certifier", "buyer", "broker", "bank", "admin", "compliance"],
   "notifications.configure": ["admin"],
+  "recon.run": ["admin", "bank"],
+  "recon.propose": ["bank", "admin"],
+  "recon.approve": ["admin", "compliance"],
+  "recon.signOff": ["admin", "compliance"],
 } satisfies Record<string, Role[]>;
 
 export type Action = keyof typeof ACTIONS;

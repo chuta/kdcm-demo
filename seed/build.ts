@@ -11,6 +11,8 @@ import * as settlement from "../src/domain/commands/settlement";
 import * as trading from "../src/domain/commands/trading";
 import * as wh from "../src/domain/commands/warehouse";
 import { runSweeps } from "../src/domain/commands/compliance";
+import * as cash from "../src/domain/commands/cash";
+import { bankLine, DEFAULT_RECON } from "../src/domain/commands/recon";
 import { baseSnapshot, DEMO_BALANCES, IDS, USERS, users } from "./base";
 
 export const RESET_CLOCK = eatTime("2026-12-08", "09:00:00");
@@ -211,6 +213,39 @@ export function buildSeed(): Snapshot {
     const diff = cents(target - acc.balance);
     if (diff !== 0) deposit(pid, diff, diff > 0 ? "Demo top-up" : "Demo balance adjustment");
   }
+
+  // D52: the bank statement feed starts here. Everything before it was reconciled and signed off
+  // (the run for Dec 7 below); from now on each working day closes with a run at 17:00.
+  const feedStart = store.getConfig().clock;
+  const ledgerTotal = cents(store.list("accounts").reduce((t, a) => t + a.balance, 0));
+  for (const l of store.list("statementLines")) store.put("statementLines", { ...l, status: "matched", matchedTo: l.reference, matchNote: "Reconciled before the demo" });
+  store.putConfig({ ...store.getConfig(), recon: { ...DEFAULT_RECON, bankOpening: ledgerTotal, bankOpeningAt: feedStart, levyRemittedThrough: "2026-11-30" } });
+  const prevAt = eatTime("2026-12-07", "17:00:00");
+  store.put("reconRuns", {
+    id: "rr_0", ref: "RC-2026-000000", runDate: "2026-12-07", at: prevAt, trigger: "scheduled", startedBy: "system",
+    linesConsidered: store.list("statementLines").length, matched: store.list("statementLines").length, matchedWithinTolerance: 0, autoCredited: 0,
+    newExceptions: 0, openExceptions: 0, ledgerTotal, bankTotal: ledgerTotal,
+    checks: [
+      { code: "client_funds", label: "Client funds: members' balances against the segregated account", ok: true, items: 0, detail: "Ledger and bank agree" },
+      { code: "cash", label: "Cash movements: bank statement lines against the ledger", ok: true, items: 0, detail: "All lines matched" },
+      { code: "settlement", label: "Settlement: payment and delivery obligations", ok: true, items: 0, detail: "No breaks" },
+      { code: "receipts", label: "Receipts and stock: registry against warehouse inventory", ok: true, items: 0, detail: "No breaks" },
+      { code: "fees", label: "Fees and levies: calculated against collected and remitted", ok: true, items: 0, detail: "Levy remitted through Nov 30" },
+    ],
+    status: "signed_off", signedOffBy: USERS.fin, signedOffAt: eatTime("2026-12-08", "08:15:00"),
+  });
+  // Three breaks for today's run to find (illustrative):
+  // a transfer quoting a mistyped member ID,
+  setClock(eatTime("2026-12-08", "08:52:00"));
+  cash.notifyDeposit(as(USERS.amina), { amount: 4800, reference: "KDCM-TM-02" });
+  // the bank posting a fee sweep a second time,
+  setClock(eatTime("2026-12-08", "08:55:00"));
+  const sweep = store.list("statementLines").filter((l) => l.source === "fee_sweep").at(-1)!;
+  bankLine(sys(), { bankRef: sweep.bankRef, amount: sweep.amount, reference: sweep.reference, narrative: `${sweep.narrative} (posted again)`, source: "other" });
+  // and the receipt registry still showing a receipt for stock already released to a buyer.
+  const released = store.list("inventory").find((i) => i.lotId === "KD-0381" && i.state === "released")!;
+  const orig = store.list("receipts").find((r) => r.inventoryId === released.id)!;
+  store.put("receipts", { ...orig, id: "wr_ghost", ref: `${orig.ref}-R`, registryRef: `${orig.registryRef}/R`, status: "issued", holderId: orig.holderId, encumbrance: null, history: [{ status: "issued", at: eatTime("2026-12-08", "08:56:00"), by: "system", note: "Registry sync (illustrative break)" }] });
 
   setClock(RESET_CLOCK);
   runSweeps(sys()); // KD-0427's inspection expires (Nov 30)

@@ -1,5 +1,7 @@
 // Clearing and settlement: delivery versus payment within T+N working days (M8, rule 9).
 import { formatDate } from "../clock";
+import { bankLine } from "./recon";
+import { cents } from "../money";
 import type { Ctx } from "../context";
 import { refuse } from "../errors";
 import { assertTransition } from "../stateMachines";
@@ -90,6 +92,9 @@ function complete(ctx: Ctx, s: Settlement): Settlement {
   }
 
   credit(ctx, trade.sellerId, trade.sellerNet, trade.ref);
+  // D52: fees and levies leave client funds for the house account, on the bank statement.
+  const fees = cents(trade.buyerTotal - trade.sellerNet);
+  if (fees > 0) bankLine(ctx, { bankRef: `HSB-FEE-${trade.ref.slice(-6)}`, amount: -fees, reference: trade.ref, narrative: "Trade fees and levies to the KDCM house account", source: "fee_sweep" });
   return setStatus(ctx, s, "settled", "Payment and release both confirmed", { settledAt: ctx.now() });
 }
 

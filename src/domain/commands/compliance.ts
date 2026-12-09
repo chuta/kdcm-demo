@@ -1,6 +1,7 @@
 // Risk limits, alert review, sandbox controls and the demo clock (M9, Sandbox controls).
 import { addDays, nextWorkingDay } from "../clock";
-import type { Ctx } from "../context";
+import { Ctx } from "../context";
+import { cutOffsBetween, runReconciliation } from "./recon";
 import { refuse } from "../errors";
 import type { LimitType, SandboxConfig, SurveillanceAlert, TradingLimit } from "../types";
 import { expireCertifications } from "./certify";
@@ -72,7 +73,13 @@ export function advanceClock(ctx: Ctx, to?: string) {
   const cfg = ctx.config;
   const next = to ?? nextWorkingDay(cfg.clock, cfg.holidays);
   if (next <= cfg.clock) refuse("invalid", "The demo clock can only move forward.");
-  ctx.store.putConfig({ ...cfg, clock: next });
+  // D52: every working day's cut-off passed on the way runs the reconciliation, as the system.
+  const runs: string[] = [];
+  for (const at of cutOffsBetween(ctx, cfg.clock, next)) {
+    ctx.store.putConfig({ ...ctx.config, clock: at });
+    runs.push(runReconciliation(Ctx.system(ctx.store), "scheduled").ref);
+  }
+  ctx.store.putConfig({ ...ctx.config, clock: next });
   ctx.audit("clock.advanced", "config", "clock", undefined, { from: cfg.clock, to: next });
-  return { clock: next, ...runSweeps(ctx) };
+  return { clock: next, reconciliationRuns: runs, ...runSweeps(ctx) };
 }

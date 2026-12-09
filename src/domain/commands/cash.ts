@@ -8,6 +8,7 @@ import { memberRegister } from "../register";
 import type { Store } from "../store";
 import type { Account, Deposit, Withdrawal } from "../types";
 import { accountOf, availableFunds, entry, placeHold, releaseHold } from "./funds";
+import { bankLine } from "./recon";
 
 /** The payment reference a member quotes on a transfer: its ID in the members register. */
 export function depositReference(store: Store, participantId: string): string {
@@ -32,7 +33,7 @@ function clientOf(ctx: Ctx, clientId?: string): string {
 }
 
 /** Demo stand-in for a member's bank transfer arriving at the client-funds account. */
-export function notifyDeposit(ctx: Ctx, input: { amount: number; clientId?: string }): Deposit {
+export function notifyDeposit(ctx: Ctx, input: { amount: number; clientId?: string; reference?: string }): Deposit {
   ctx.authorize("funds.notifyDeposit");
   const pid = clientOf(ctx, input.clientId);
   const amount = cents(Number(input.amount));
@@ -45,12 +46,15 @@ export function notifyDeposit(ctx: Ctx, input: { amount: number; clientId?: stri
     accountId: acc.id,
     participantId: pid,
     amount,
-    reference: depositReference(ctx.store, pid),
+    reference: (input.reference ?? "").trim() || depositReference(ctx.store, pid),
     payer: ctx.participant(pid).name,
     status: "incoming",
     receivedAt: ctx.now(),
   };
-  return ctx.save("deposits", d, "deposit.incoming", `${d.reference} US$${amount}`);
+  const saved = ctx.save("deposits", d, "deposit.incoming", `${d.reference} US$${amount}`);
+  // D52: the transfer reaches the bank statement at once; the reconciliation matches it.
+  bankLine(ctx, { bankRef: `HSB-IN-${d.ref.slice(-6)}`, amount, reference: d.reference, narrative: `Transfer from ${d.payer}`, source: "deposit", depositId: d.id });
+  return saved;
 }
 
 /** The settlement bank matches an incoming transfer by its reference and credits the member. */
@@ -58,7 +62,7 @@ export function creditDeposit(ctx: Ctx, id: string): Deposit {
   ctx.authorize("funds.creditDeposit");
   const d = ctx.get("deposits", id, "Deposit");
   if (d.status !== "incoming") refuse("duplicate", `${d.ref} is already credited.`);
-  if (d.reference !== depositReference(ctx.store, d.participantId)) refuse("unmatched", `Reference ${d.reference} does not match a member. Return the transfer to the sender.`);
+  if (d.reference !== depositReference(ctx.store, d.participantId)) refuse("unmatched", `Reference ${d.reference} does not match the payer's member ID. It goes to the reconciliation exceptions queue, where two people must agree how to resolve it.`);
   const acc = ctx.get("accounts", d.accountId);
   const next = { ...acc, balance: cents(acc.balance + d.amount) };
   ctx.save("accounts", next, "account.credited", d.ref);
@@ -155,6 +159,9 @@ export function confirmWithdrawal(ctx: Ctx, input: { id: string; code: string })
   entry(ctx, next, -w.amount, "withdrawal", w.ref);
   if (w.fee > 0) entry(ctx, next, -w.fee, "fee", `${w.ref} fee`);
   const done = ctx.save("withdrawals", { ...w, status: "completed", completedAt: ctx.now(), bankRef: `HSB-OUT-${w.ref.slice(-6)}` }, "withdrawal.completed", `${usd(w.amount)} paid out`);
+  // D52: the payout and the fee leave the client-funds account on the bank statement.
+  bankLine(ctx, { bankRef: done.bankRef!, amount: -w.amount, reference: w.ref, narrative: "Withdrawal to the member's registered account", source: "withdrawal" });
+  if (w.fee > 0) bankLine(ctx, { bankRef: `HSB-FEE-${w.ref.slice(-6)}`, amount: -w.fee, reference: `${w.ref} fee`, narrative: "Withdrawal fee to the KDCM house account", source: "fee_sweep" });
   return { ok: true, withdrawal: done };
 }
 

@@ -39,6 +39,7 @@ export const USERS = {
   brian: "u-brian",
   esther: "u-esther",
   ops: "u-ops",
+  fin: "u-fin",
   comp: "u-comp",
   sunrise: "u-sunrise",
   hassan: "u-hassan",
@@ -91,6 +92,7 @@ export const users: User[] = [
   { id: USERS.esther, name: "Esther W.", participantId: IDS.bank, role: "bank" },
   { id: USERS.ops, name: "Operations desk", participantId: IDS.admin, role: "admin" },
   { id: USERS.comp, name: "Compliance officer", participantId: IDS.compliance, role: "compliance" },
+  { id: USERS.fin, name: "Mercy A. (exchange finance)", participantId: IDS.admin, role: "admin" },
   { id: USERS.sunrise, name: "Sunrise desk", participantId: IDS.sunrise, role: "buyer" },
   { id: USERS.hassan, name: "Hassan A.", participantId: IDS.tana, role: "buyer" },
 ];
@@ -315,7 +317,7 @@ export function baseSnapshot(): Snapshot {
   return structuredClone({
     collections: {
       participants, users, commodities, categories, qualityParameters, schemes, certifications: [], lots: [], warehouses,
-      inventory: [], receipts: [], contracts, listings: [], sessions: [], orders: [], trades: [], settlements: [], saleResults: [], notifications: [], deliveries: [],
+      inventory: [], receipts: [], contracts, listings: [], sessions: [], orders: [], trades: [], settlements: [], saleResults: [], notifications: [], deliveries: [], statementLines: [], reconRuns: [], reconExceptions: [],
       accounts, accountEntries: [], holds: [], limits: [], alerts: [], brokerClients, deposits: [], withdrawals: [],
     },
     config,

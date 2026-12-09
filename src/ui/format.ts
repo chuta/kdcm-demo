@@ -3,7 +3,7 @@ export { formatDate };
 
 export function money(n: number | undefined | null): string {
   if (n === undefined || n === null) return "—";
-  return "US$" + n.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });
+  return (n < 0 ? "−" : "") + "US$" + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });
 }
 
 export function kes(n: number | undefined | null): string {

@@ -13,6 +13,7 @@ const LINKS: [string, string, string?][] = [
   ["/broker", "Broker", "broker"],
   ["/bank", "Settlement bank", "bank"],
   ["/compliance", "Compliance", "compliance"],
+  ["/reconciliation", "Reconciliation"],
   ["/market", "Market data"],
   ["/notices", "Notices"],
   ["/members", "Members"],

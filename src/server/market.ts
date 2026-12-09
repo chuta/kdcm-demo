@@ -16,12 +16,12 @@ import * as compliance from "../domain/commands/compliance";
 import * as contracts from "../domain/commands/contracts";
 import * as sale from "../domain/commands/sale";
 import * as notifications from "../domain/commands/notifications";
+import * as recon from "../domain/commands/recon";
 import * as listings from "../domain/commands/listings";
 import * as participants from "../domain/commands/participants";
 import * as settlement from "../domain/commands/settlement";
 import * as trading from "../domain/commands/trading";
 import * as warehouse from "../domain/commands/warehouse";
-import { reconcile } from "../domain/queries";
 import { SqliteStore } from "./sqliteStore";
 
 import seedJson from "../../seed/seed.json";
@@ -163,18 +163,14 @@ const COMMANDS: Record<string, Handler> = {
   },
   "settlement.dispute": (c, a) => settlement.raiseDispute(c, a.tradeId, a.note),
   "settlement.resolve": (c, a) => settlement.resolveDispute(c, a.tradeId, a.outcome, a.note),
-  "bank.reconcile": async (c, _a, ad) => {
-    c.authorize("settlement.reconcile");
-    const date = c.now().slice(0, 10);
-    const statement = await ad.bank.statement(c.store.list("accountEntries"), date);
-    return () => {
-      const r = reconcile(c.store, statement, date);
-      c.audit("bank.reconciliation_run", "accounts", "all", `${r.exceptions.length} exception(s)`, r);
-      return r;
-    };
-  },
+  "recon.run": (c) => recon.runReconciliation(c, "on_demand"),
+  "recon.propose": (c, a) => recon.proposeFix(c, a.id, { action: a.action, accountId: a.accountId || undefined, amount: a.amount === undefined || a.amount === "" ? undefined : Number(a.amount), reason: a.reason }),
+  "recon.approve": (c, a) => recon.approveFix(c, a.id),
+  "recon.reject": (c, a) => recon.rejectFix(c, a.id, a.reason),
+  "recon.signOff": (c, a) => recon.signOff(c, a.id),
 
-  "funds.notifyDeposit": (c, a) => cash.notifyDeposit(c, { amount: Number(a.amount), clientId: a.clientId || undefined }),
+
+  "funds.notifyDeposit": (c, a) => cash.notifyDeposit(c, { amount: Number(a.amount), clientId: a.clientId || undefined, reference: a.reference || undefined }),
   "funds.creditDeposit": (c, a) => cash.creditDeposit(c, a.id),
   "funds.requestWithdrawal": (c, a) => cash.requestWithdrawal(c, { amount: a.amount === undefined || a.amount === "" ? undefined : Number(a.amount), all: !!a.all, bankAccountId: a.bankAccountId }),
   "funds.confirmWithdrawal": (c, a) => cash.confirmWithdrawal(c, { id: a.id, code: a.code }),

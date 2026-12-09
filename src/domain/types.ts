@@ -417,7 +417,7 @@ export interface Deposit {
   amount: number;
   reference: string; // what the payer quoted: the member ID
   payer: string;
-  status: "incoming" | "credited";
+  status: "incoming" | "credited" | "returned";
   receivedAt: ISODate;
   creditedAt?: ISODate;
 }
@@ -448,7 +448,7 @@ export interface AccountEntry {
   accountId: string;
   at: ISODate;
   amount: number; // + credit, - debit
-  type: "opening" | "trade_debit" | "trade_credit" | "fee" | "deposit" | "withdrawal";
+  type: "opening" | "trade_debit" | "trade_credit" | "fee" | "deposit" | "withdrawal" | "adjustment";
   ref: string;
 }
 
@@ -528,6 +528,91 @@ export interface MarketConfig {
   sandbox: SandboxConfig;
   /** D51: changes to the notification event catalogue, by event code. Defaults live in notify.ts. */
   notificationEvents?: Record<string, Partial<NotificationEventSettings>>;
+  /** D52: automatic daily reconciliation. */
+  recon?: ReconConfig;
+}
+
+// ---------- Reconciliation (D52) ----------
+
+export interface ReconConfig {
+  cutOff: string; // "17:00" EAT, every working day
+  toleranceUsd: number; // amounts within this match after the exact pass
+  toleranceDays: number; // value dates within this many days
+  alertUsd: number; // a break at or above this alerts finance and compliance
+  alertAgeDays: number; // an open break older than this alerts them too
+  bankOpening: number; // the client-funds account's balance when the statement feed started
+  bankOpeningAt: ISODate;
+  levyRemittedThrough: string; // YYYY-MM-DD: investor compensation levy paid over up to this date
+}
+
+/** One line of the settlement bank's statement for the segregated client-funds account (camt.053-like). */
+export interface BankStatementLine {
+  id: string;
+  bankRef: string;
+  valueDate: string; // YYYY-MM-DD
+  at: ISODate;
+  amount: number; // + credit to client funds, - debit
+  currency: "USD";
+  reference: string; // what the payer or the exchange quoted
+  narrative: string;
+  source: "deposit" | "withdrawal" | "fee_sweep" | "return" | "other";
+  depositId?: string;
+  raw: string;
+  status: "unmatched" | "matched" | "exception" | "void";
+  matchedTo?: string; // ledger entry reference
+  matchNote?: string;
+  runId?: string;
+}
+
+export type ReconCheck = "client_funds" | "cash" | "settlement" | "receipts" | "fees";
+
+export interface ReconciliationRun {
+  id: string;
+  ref: string; // RC-2026-000001
+  runDate: string; // the business day reconciled, YYYY-MM-DD
+  at: ISODate;
+  trigger: "scheduled" | "on_demand";
+  startedBy: string; // user id or "system"
+  linesConsidered: number;
+  matched: number;
+  matchedWithinTolerance: number;
+  autoCredited: number;
+  newExceptions: number;
+  openExceptions: number;
+  ledgerTotal: number;
+  bankTotal: number;
+  checks: { code: ReconCheck; label: string; ok: boolean; items: number; detail: string }[];
+  status: "open" | "signed_off";
+  signedOffBy?: string;
+  signedOffAt?: ISODate;
+}
+
+export type ReconExceptionType =
+  | "unmatched_credit" | "duplicate_line" | "amount_mismatch" | "missing_on_statement" | "fee_mismatch"
+  | "balance_mismatch" | "hold_mismatch" | "release_missing" | "deadline_near" | "receipt_no_stock" | "stock_no_receipt" | "levy_unremitted";
+
+export type ReconAction = "credit_member" | "return" | "void_line" | "adjust" | "explain";
+
+export interface ReconciliationException {
+  id: string;
+  key: string; // type + reference, so a break seen again is not raised twice
+  runId: string; // the run that raised it
+  lastRunId: string;
+  check: ReconCheck;
+  type: ReconExceptionType;
+  ref: string;
+  accountId?: string;
+  lineId?: string;
+  amount: number;
+  detail: string;
+  raisedAt: ISODate;
+  status: "open" | "proposed" | "resolved" | "cleared";
+  proposal?: { action: ReconAction; accountId?: string; amount?: number; reason: string; by: string; at: ISODate };
+  approvedBy?: string;
+  approvedAt?: ISODate;
+  resolution?: string;
+  adjustingEntryId?: string;
+  alerted?: boolean;
 }
 
 // ---------- Notifications (D51) ----------

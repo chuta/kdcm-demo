@@ -83,7 +83,7 @@ export default async function Buyer({ searchParams }: { searchParams: Promise<Fi
               {w.isSelf && (
                 <div className="rounded-md bg-stone-50 p-3">
                   <div className="mb-2 text-xs text-stone-600">Demo: simulate your bank transfer arriving. The settlement bank then credits it from its own screen.</div>
-                  <CommandForm cmd="funds.notifyDeposit" inline testId="deposit" submit="Simulate an incoming transfer" success={`Transfer received with reference ${reference}. The settlement bank will credit it.`} fields={[{ name: "amount", label: "Amount (US$)", type: "number", defaultValue: "10000", width: "150px", required: true, step: "0.01" }]} />
+                  <CommandForm cmd="funds.notifyDeposit" inline testId="deposit" submit="Simulate an incoming transfer" success={`Transfer received with reference ${reference}. The settlement bank will credit it.`} fields={[{ name: "amount", label: "Amount (US$)", type: "number", defaultValue: "10000", width: "150px", required: true, step: "0.01" }, { name: "reference", label: "Reference quoted", defaultValue: reference, width: "170px", hint: "Your member ID. Anything else needs a manual match." }]} />
                 </div>
               )}
             </div>

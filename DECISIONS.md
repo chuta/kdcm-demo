@@ -746,3 +746,51 @@ any change.
 - **Not built:** the daily digest and WhatsApp (PRD "should" and "could").
   The SMS provider and sender ID are open questions; the addresses shown are
   illustrative.
+
+### D52 Automatic daily reconciliation (PRD v2, change 2)
+
+- **Replaces the manual button.** The settlement bank's "Run reconciliation"
+  card is now a summary that links to a Reconciliation screen. The run
+  starts by itself at the cut-off (17:00 EAT, configurable) of every working
+  day the demo clock passes, with the system as the actor, so no one has to be
+  logged in. Finance or the bank can also run it on demand.
+- **A simulated statement feed.** Every cash movement the bank makes (incoming
+  transfers, withdrawals, the withdrawal fee and the trade fee sweep) adds a
+  bank statement line with a camt.053-style raw record. The feed starts on
+  Dec 8 at 08:50 with an opening balance equal to the ledger; everything before
+  was reconciled and signed off (run RC-2026-000000 for Dec 7).
+- **Five checks**, each with a pass or break and the items behind it:
+  cash (each statement line against a ledger entry by reference and amount,
+  exact first, then within US$1 and one working day; duplicates by bank
+  reference; ledger movements missing from the statement), client funds
+  (members' balances and holds against the segregated account, the difference
+  explained by open cash breaks), settlement (payment and release legs, and
+  trades within one working day of their deadline), receipts against
+  warehouse stock, and fees and levies (fees calculated against fees swept;
+  the investor compensation levy remitted within 15 days).
+- **Auto-credit.** A transfer that quotes a member ID is credited by the run.
+  One with any other reference can no longer be credited with one click: it
+  becomes an "unmatched credit" break.
+- **Two people for every fix.** The bank (or exchange finance) proposes a fix
+  with a reason: credit a member, return to the sender, void a bank line,
+  post an adjusting entry, or explain. A different person in exchange finance
+  or compliance approves it; only then does money move, always as a new
+  entry, never an edit. The proposer cannot approve their own fix (checked in
+  the command, not just hidden on screen). Breaks whose cause goes away
+  (a trade settles, a receipt is issued) clear themselves on the next run.
+- **Sign-off** of a day is refused while any break raised up to that run is
+  open or awaiting approval.
+- **Alerts.** A break of US$1,000 or more, or one open three working days,
+  sends the mandatory "reconciliation break" message to exchange finance and
+  compliance. The message names the break type and reference only; amounts
+  and member names stay on the screen.
+- **Who sees it.** Exchange admin and finance, compliance and the settlement
+  bank. A new persona, Mercy A. (exchange finance), is an admin user so the
+  demo can show a proposer and a different approver. Breaks and statement
+  lines export as CSV for the exchange.
+- **Seeded breaks** so the first run has something to show: a US$4,800
+  transfer from Mombasa quoting "KDCM-TM-02", a fee sweep line the bank sent
+  twice, and a receipt in the registry for stock already released (KD-0381).
+- **Placeholders to confirm** with KDCM and the bank: the cut-off time, the
+  tolerance, the alert thresholds, the levy remittance period and the
+  statement format.
