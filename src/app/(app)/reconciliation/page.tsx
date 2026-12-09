@@ -3,6 +3,7 @@ import { dateTime, money } from "@/ui/format";
 import { Card, Grid, KV, Note, Page, Sim, Stat, Status, Table } from "@/ui/kit";
 import { ACTIONS_FOR, reconConfig } from "@/domain/commands/recon";
 import { Ctx } from "@/domain/context";
+import { eatDate, eatTime, isWorkingDay } from "@/domain/clock";
 import { requireUser } from "@/server/session";
 import { store } from "@/server/market";
 import type { ReconAction, ReconciliationException } from "@/domain/types";
@@ -41,6 +42,12 @@ export default async function Reconciliation() {
   const canRun = ["admin", "bank"].includes(user.role);
   const canPropose = ["admin", "bank"].includes(user.role);
   const canApprove = ["admin", "compliance"].includes(user.role);
+  // Lines received since the last run are not breaks: they wait for the next scheduled run.
+  const now = s.getConfig().clock;
+  const today = eatDate(now);
+  const tonight = isWorkingDay(today, s.getConfig().holidays) && now < eatTime(today, `${cfg.cutOff}:00`);
+  const waitingLabel = tonight ? "awaiting tonight's run" : "awaiting the next run";
+  const waiting = s.list("statementLines").filter((l) => l.status === "unmatched").length;
   const openForRun = run ? all.filter((x) => (x.status === "open" || x.status === "proposed") && x.raisedAt <= run.at).length : 0;
 
   const fixCell = (x: ReconciliationException) => {
@@ -97,6 +104,7 @@ export default async function Reconciliation() {
               <Stat label="New breaks" value={run.newExceptions} hint={`${openForRun} still open or awaiting approval`} />
               <Stat label="Client funds" value={money(run.ledgerTotal)} hint={`Bank ${money(run.bankTotal)}`} />
             </Grid>
+            {waiting > 0 && <p className="text-sm text-stone-600" data-testid="recon-waiting">{waiting} bank line{waiting === 1 ? "" : "s"} received since this run {waiting === 1 ? "is" : "are"} {waitingLabel} at {cfg.cutOff} EAT{tonight ? " today" : ""}. {waiting === 1 ? "It is" : "They are"} not breaks of {run.runDate}.</p>}
             <KV items={[["Started", `${dateTime(run.at)} · ${run.trigger === "scheduled" ? "scheduled, no one logged in" : `on demand by ${userName(run.startedBy)}`}`], ["Sign-off", run.status === "signed_off" ? `${userName(run.signedOffBy)}, ${dateTime(run.signedOffAt)}` : openForRun ? `Blocked: ${openForRun} break(s) to resolve or explain first` : "Ready to sign off"]]} />
             <Table
               head={["Check", "Result", "Items", "Detail"]}
@@ -141,7 +149,7 @@ export default async function Reconciliation() {
       <Card title="Bank statement lines (latest)" sim="Bank statement feed">
         <Table
           head={["Bank ref", "Value date", "Amount", "Reference", "Source", "Status", "Note"]}
-          rows={lines.map((l) => [<span key="b" className="font-mono text-xs">{l.bankRef}</span>, l.valueDate, money(l.amount), <span key="r" className="font-mono text-xs">{l.reference}</span>, l.source.replace(/_/g, " "), <Status key="s" s={l.status} tone={l.status === "matched" ? "green" : l.status === "void" ? "grey" : l.status === "exception" ? "amber" : "blue"} />, <span key="n" className="text-xs">{l.matchNote ?? ""}</span>])}
+          rows={lines.map((l) => [<span key="b" className="font-mono text-xs">{l.bankRef}</span>, l.valueDate, money(l.amount), <span key="r" className="font-mono text-xs">{l.reference}</span>, l.source.replace(/_/g, " "), <Status key="s" s={l.status === "unmatched" ? waitingLabel : l.status === "exception" ? "break" : l.status} tone={l.status === "matched" ? "green" : l.status === "void" ? "grey" : l.status === "exception" ? "amber" : "blue"} />, <span key="n" className="text-xs">{l.matchNote ?? ""}</span>])}
         />
         <p className="mt-2 text-xs text-stone-500">The bank sends its statement for the client-funds account; each line is matched to a ledger entry by reference and amount. Nothing in the ledger is edited: every fix is a new entry with its reason and both names.</p>
       </Card>

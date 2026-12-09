@@ -64,12 +64,13 @@ export function CatalogueCard({ s, f, action }: { s: Store; f: Filters; action: 
           <span key="c" className="text-xs">{certs.map((c) => s.get("schemes", c.schemeId)!.name).join(", ")}</span>,
           <span key="w" className="text-xs">{s.get("warehouses", lot.warehouseId)!.name}</span>,
           l.remainingBags,
-          band ? <span key="b" className="num">{money(band.lower)}–{money(band.upper)}</span> : <span key="b" className="text-xs text-stone-500">No limit yet</span>,
+          band ? <span key="b"><span className="num">{money(band.lower)}–{money(band.upper)}</span><span className="block text-[11px] text-stone-500">±{Math.round(contract.priceLimitPct * 100)}% of {money(band.reference)}, {band.tradeRef ? `last ${band.grade} sale` : "contract reference price"}</span></span> : <span key="b" className="text-xs text-stone-500">No limit yet</span>,
           <span key="k" className="text-xs">{contract.contractId} v{contract.version}</span>,
           session ? <Status key="s" s={session.status} /> : <span key="s" className="text-xs text-stone-500">closed</span>,
           bids.length,
         ])}
       />
+      <p className="mt-2 text-xs text-stone-500">Today&apos;s limits: a bid must be within a set percentage of the grade&apos;s reference price, which is its last sale price before today, or the contract&apos;s reference price if the grade has not traded yet. The limits are set by the contract, not by the seller; reserves are sealed and play no part.</p>
     </Card>
   );
 }

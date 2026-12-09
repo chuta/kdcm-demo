@@ -5,7 +5,7 @@ import { Card, Note, Page, Sim, Table } from "@/ui/kit";
 import { LangPicker, PrefToggle } from "@/ui/notifications";
 import { EVENTS, eventSettings, inbox } from "@/domain/notify";
 import { store } from "@/server/market";
-import { requireUser } from "@/server/session";
+import { participantOf, requireUser } from "@/server/session";
 
 const CH: Record<string, string> = { in_app: "In-app", email: "Email", sms: "SMS" };
 
@@ -14,7 +14,7 @@ export default async function Inbox({ searchParams }: { searchParams: Promise<{ 
   const { all } = await searchParams;
   const s = store();
   const user = await requireUser();
-  const me = s.get("participants", user.participantId)!;
+  const me = participantOf(s, user);
   const messages = inbox(s, me.id);
   const shown = all ? messages : messages.slice(0, 30);
   const unread = messages.filter((n) => !n.readAt).length;

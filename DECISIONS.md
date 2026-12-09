@@ -848,3 +848,17 @@ any change.
   financing fees, a lender API and reporting to lenders and the CMA. The
   pilot lender, its limits and the Warehouse Receipt System Act's treatment
   of pledges are open questions; every figure here is a placeholder.
+
+### D54 No user chosen means a public visitor
+
+- Opening any link without choosing a demo user used to fall back to the
+  KDCM operations desk (administrator), so a visitor saw restricted data such
+  as sealed reserves. With no user chosen, the app now treats the visitor as
+  the public: reserves stay sealed, restricted screens (reconciliation) stay
+  closed, role workspaces are shown read-only with a note, and every command
+  is refused until a user is chosen in the top bar.
+- Clarity fixes from the post-release review: bank lines received since the
+  last run read "Awaiting tonight's run", not "Unmatched"; collateral values
+  name the sale the price comes from and explain the gap between the 60%
+  lending limit and the 75% alert; the buyer catalogue explains how today's
+  price limits are set.

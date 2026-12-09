@@ -2,7 +2,7 @@ import { ActionButton, CommandForm } from "@/ui/client";
 import { dateTime, money } from "@/ui/format";
 import { Card, LotLink, Note, Page, Status, Table, ViewingNote } from "@/ui/kit";
 import { Ctx } from "@/domain/context";
-import { financingConfig, lienOn, pledgeProblems, valueReceipt } from "@/domain/commands/financing";
+import { financingConfig, lienOn, pledgeProblems, valuationNote, valueReceipt } from "@/domain/commands/financing";
 import { ROLE_LABELS } from "@/domain/permissions";
 import { requireUser } from "@/server/session";
 import { store } from "@/server/market";
@@ -25,7 +25,7 @@ export default async function Financing() {
   return (
     <Page title="Financing against warehouse receipts" subtitle={`${me.name} · borrow from an approved financing member, using a pledged receipt as security`}>
       <ViewingNote isSelf={viewing.id === user.id} viewingName={viewing.name} orgName={me.name} roleLabel={ROLE_LABELS[viewing.role]} />
-      <Note>KDCM does not lend. The lender decides and sets the interest. KDCM records the pledge, values your coffee daily from its own prices, and if the coffee is sold, pays the lender first and you the balance. A pledged lot cannot be listed, transferred or pledged again until the lien is released, unless the lender consents to a sale.</Note>
+      <Note>KDCM does not lend. The lender decides and sets the interest. KDCM records the pledge, values your coffee from its own prices, and if the coffee is sold, pays the lender first and you the balance. A pledged lot cannot be listed, transferred or pledged again until the lien is released, unless the lender consents to a sale.</Note>
 
       <Card title={<span data-testid="borrower-receipts">Your receipts</span>}>
         <Table
@@ -40,7 +40,7 @@ export default async function Financing() {
             return [
               <span key="r" className="font-mono text-xs">{r.ref}</span>,
               <span key="l"><LotLink id={r.lotId} /> · {lot.grade} · {r.bags} bags</span>,
-              v ? <span key="v">{money(v.value)}<span className="block text-[11px] text-stone-500">{money(v.price)}/bag less {v.haircutPct}%</span></span> : "No reference price",
+              v ? <span key="v">{money(v.value)}<span className="block text-[11px] text-stone-500">{money(v.price)}/bag less {v.haircutPct}%</span><span className="block text-[11px] text-stone-500">{v.source.replace(/ \(TR-.*\)$/, "")}</span></span> : "No reference price",
               v ? money(v.maxLoan) : "—",
               <span key="s"><Status s={r.status} />{lien && <span className="block text-[11px] text-stone-500">to {name(lien.lenderId)} ({lien.ref})</span>}</span>,
               problems.length ? <span key="p" className="text-xs text-stone-500" data-testid={`not-eligible-${r.lotId}`}>{problems[0]}</span> : (
@@ -82,7 +82,8 @@ export default async function Financing() {
             ];
           })}
         />
-        <p className="mt-2 text-xs text-stone-500">Value alert above {cfg.alertLtvPct}% loan-to-value, with {cfg.cureDays} working days to top up or repay. Sandbox caps: {money(cfg.perBorrowerCapUsd)} per borrower, {money(cfg.totalCapUsd)} in total.</p>
+        <p className="mt-2 text-xs text-stone-500" data-testid="valuation-note">{valuationNote(cfg)}</p>
+        <p className="mt-1 text-xs text-stone-500">Value alert above {cfg.alertLtvPct}% loan-to-value, with {cfg.cureDays} working days to top up or repay. Sandbox caps: {money(cfg.perBorrowerCapUsd)} per borrower, {money(cfg.totalCapUsd)} in total.</p>
       </Card>
     </Page>
   );

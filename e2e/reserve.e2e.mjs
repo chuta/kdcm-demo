@@ -36,6 +36,20 @@ try {
   const r = await page.evaluate(() => fetch("/api/command", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "demo.reset" }) }).then((x) => x.json()));
   if (!r.ok) throw new Error("Reset failed");
 
+  // 0. No user chosen (a link opened cold): a public visitor, never the administrator.
+  await page.goto(BASE + "/lots/KD-0413", { waitUntil: "networkidle" });
+  await tid("reserve-sealed").waitFor();
+  must((await tid("reserve-visible").count()) === 0 && !(await page.content()).includes(RESERVE), "A visitor with no user chosen can see the reserve");
+  must((await page.locator('[data-testid="user-picker"]').first().inputValue()) === "", "The picker shows a user although none was chosen");
+  await page.goto(BASE + "/reconciliation", { waitUntil: "networkidle" });
+  await page.getByText("Reconciliation is restricted").waitFor();
+  await page.goto(BASE + "/admin", { waitUntil: "networkidle" });
+  must(!(await page.content()).includes(RESERVE), "A visitor sees reserves on the admin workspace");
+  await page.getByText("read-only").first().waitFor();
+  const refusedCmd = await page.evaluate(() => fetch("/api/command", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "listing.setReserve", args: {} }) }).then((x) => x.json()));
+  must(!refusedCmd.ok && /Choose a demo user/.test(refusedCmd.error), "A visitor's command was not refused");
+  log("with no user chosen, the lot page keeps the reserve sealed, restricted screens stay closed, and commands are refused");
+
   // 1. The buyer's catalogue has no reserve column or filter.
   await as("u-daniel", "/buyer");
   const html = await page.content();

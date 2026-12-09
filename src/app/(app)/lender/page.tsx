@@ -3,7 +3,7 @@ import { ReceiptCheck } from "@/ui/financing";
 import { dateTime, money } from "@/ui/format";
 import { Card, Grid, KV, LotLink, Note, Page, Stat, Status, Table, ViewingNote } from "@/ui/kit";
 import { Ctx } from "@/domain/context";
-import { financingConfig, valueReceipt } from "@/domain/commands/financing";
+import { financingConfig, valuationNote, valueReceipt } from "@/domain/commands/financing";
 import { workspace } from "@/server/view";
 
 // D53: the financing member's read-only view of what is pledged, or offered, to it. KDCM does not lend.
@@ -71,7 +71,7 @@ export default async function Lender() {
               <span key="c"><LotLink id={p.lotId} /> · {p.grade} · {p.bags} bags</span>,
               money(p.principal),
               <span key="d">{money(p.amountDue)}<span className="block text-[11px] text-stone-500">reported {dateTime(p.amountDueAt).slice(0, 12)}</span></span>,
-              v ? <span key="v">{money(v.value)}<span className="block text-[11px] text-stone-500">{money(v.price)}/bag</span></span> : "—",
+              v ? <span key="v">{money(v.value)}<span className="block text-[11px] text-stone-500">{money(v.price)}/bag · {v.source.replace(/ \(TR-.*\)$/, "").replace(/ sale price/, " sale")}</span></span> : "—",
               <span key="l" className={ltv !== undefined && ltv > cfg.alertLtvPct ? "font-semibold text-rose-700" : ""}>{ltv !== undefined ? `${ltv}%` : "—"}</span>,
               dateTime(p.maturity).slice(0, 12),
               <span key="s"><Status s={p.status} />{p.cureBy && <span className="block text-[11px] text-rose-700">top up or repay by {dateTime(p.cureBy).slice(0, 12)}</span>}{p.saleConsent && <span className="block text-[11px] text-stone-500">sale consented</span>}</span>,
@@ -96,6 +96,7 @@ export default async function Lender() {
       </Grid>
       <Card title="Exchange rules for financing (sandbox)">
         <KV items={[["Maximum loan-to-value", `${cfg.maxLtvPct}% (yours: ${me.lender?.maxLtvPct ?? cfg.maxLtvPct}%)`], ["Haircuts by grade", Object.entries(cfg.haircutPct).map(([g, h]) => `${g === "*" ? "other" : g} ${h}%`).join(" · ")], ["Value alert", `above ${cfg.alertLtvPct}% loan-to-value; ${cfg.cureDays} working days to top up or repay`], ["Sandbox caps", `${money(cfg.totalCapUsd)} in total, ${money(cfg.perBorrowerCapUsd)} per borrower`]]} />
+        <p className="mt-2 text-xs text-stone-500">{valuationNote(cfg)}</p>
       </Card>
     </Page>
   );

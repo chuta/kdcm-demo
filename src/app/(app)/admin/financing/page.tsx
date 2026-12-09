@@ -2,7 +2,7 @@ import { ActionButton, CommandForm } from "@/ui/client";
 import { dateTime, money } from "@/ui/format";
 import { Card, Grid, LotLink, Note, Page, Stat, Status, Table, Tabs } from "@/ui/kit";
 import { Ctx } from "@/domain/context";
-import { collateralPrice, financingConfig, haircutFor, valueReceipt } from "@/domain/commands/financing";
+import { collateralPrice, financingConfig, haircutFor, valuationNote, valueReceipt } from "@/domain/commands/financing";
 import { ADMIN_TABS } from "@/ui/tabs";
 import { store } from "@/server/market";
 import { requireUser } from "@/server/session";
@@ -68,7 +68,7 @@ export default async function FinancingAdmin() {
             })}
           />
           {unpriced.length > 0 && <p className="mt-2 text-xs text-stone-500">No price yet, so not pledgeable: {unpriced.join(", ")}.</p>}
-          <p className="mt-2 text-xs text-stone-500">Pledges are revalued every working day when the demo clock moves. Publishing a price, or leaving it empty to use the last cleared price, takes effect at the next revaluation.</p>
+          <p className="mt-2 text-xs text-stone-500">{valuationNote(cfg)} Publishing a price, or leaving it empty to use the last sale price, takes effect at the next revaluation.</p>
         </Card>
       </Grid>
 

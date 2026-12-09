@@ -2,7 +2,7 @@
 // the credit risk. KDCM records each pledge (lien), values the collateral from its own prices,
 // blocks any listing, transfer or second pledge of a pledged receipt, and pays the lender first
 // when pledged coffee is sold.
-import { addWorkingDaysDate, eatDate, eatTime, workingDaysBetween } from "../clock";
+import { addWorkingDaysDate, eatDate, eatTime, formatDate, workingDaysBetween } from "../clock";
 import { isCurrentlyValid, latestBySchemeId } from "../certification";
 import type { Ctx } from "../context";
 import { refuse } from "../errors";
@@ -44,7 +44,7 @@ export function collateralPrice(ctx: Ctx, categoryId: string, grade: string): { 
   const last = ctx
     .filter("trades", (t) => t.grade === grade && !failed.has(t.id) && t.executedAt <= ctx.now() && ctx.store.get("lots", t.lotId)?.categoryId === categoryId)
     .sort((a, b) => b.executedAt.localeCompare(a.executedAt) || b.ref.localeCompare(a.ref))[0];
-  if (last) return { price: last.price, source: `Last cleared price (${last.ref})` };
+  if (last) return { price: last.price, source: `Last ${grade} sale price, ${formatDate(last.executedAt)} (${last.ref})` };
   const contract = ctx.filter("contracts", (c) => c.status === "approved" && c.categoryId === categoryId && c.permittedGrades.includes(grade))[0];
   if (contract?.referencePrice) return { price: contract.referencePrice, source: `Contract reference price (${contract.contractId})` };
   return undefined;
@@ -55,6 +55,12 @@ export function haircutFor(cfg: FinancingConfig, grade: string): number {
 }
 
 export interface Valuation { price: number; source: string; haircutPct: number; value: number; maxLtvPct: number; maxLoan: number }
+
+/** One plain sentence on how valuation works and why the alert sits above the lending limit. */
+export function valuationNote(cfg: FinancingConfig): string {
+  const room = Math.round((1 - cfg.maxLtvPct / cfg.alertLtvPct) * 100);
+  return `Pledged coffee is revalued every working day at KDCM's reference price for its grade: the grade's last sale price, unless the exchange publishes one. That price changes only when the grade trades, so the value can stay the same for days. Loans stop at ${cfg.maxLtvPct}% of the collateral value and the alert is at ${cfg.alertLtvPct}%: a loan at the maximum can absorb a fall of about ${room}% in the price before an alert. This gap is normal practice in warehouse receipt lending.`;
+}
 
 /** Collateral value after the grade's haircut, and the most a lender may advance against it. */
 export function valueReceipt(ctx: Ctx, r: WarehouseReceipt, lenderId?: string): Valuation | undefined {

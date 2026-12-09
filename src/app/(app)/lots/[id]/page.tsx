@@ -9,7 +9,7 @@ import { Ctx } from "@/domain/context";
 import { activeSession, priceBand } from "@/domain/commands/trading";
 import { canSeeReserve, publicOutcome } from "@/domain/reserve";
 import { store } from "@/server/market";
-import { requireUser } from "@/server/session";
+import { participantOf, requireUser } from "@/server/session";
 
 export default async function LotPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -17,7 +17,7 @@ export default async function LotPage({ params }: { params: Promise<{ id: string
   const lot = s.get("lots", id);
   if (!lot) notFound();
   const user = await requireUser();
-  const me = s.get("participants", user.participantId)!;
+  const me = participantOf(s, user);
   const name = (pid?: string) => (pid ? s.get("participants", pid)?.name ?? pid : "—");
   const cat = s.get("categories", lot.categoryId)!;
   const commodity = s.get("commodities", cat.commodityId);

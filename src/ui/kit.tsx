@@ -137,8 +137,8 @@ export function ViewingNote({ isSelf, viewingName, orgName, roleLabel }: { isSel
   if (isSelf) return null;
   return (
     <Note tone="amber">
-      You are looking at the {roleLabel.toLowerCase()} workspace of <b>{orgName}</b> ({viewingName}). Your demo user has a different role, so the server will refuse
-      any action here. Pick a {roleLabel.toLowerCase()} user in the top bar to act.
+      You are looking at the {roleLabel.toLowerCase()} workspace of <b>{orgName}</b> ({viewingName}), read-only. You have not chosen a demo user with this role, so the
+      server will refuse any action here. Pick a {roleLabel.toLowerCase()} user in the top bar to act.
     </Note>
   );
 }
