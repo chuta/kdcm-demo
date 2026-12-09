@@ -52,8 +52,8 @@ describe("matching", () => {
     expect(r.fills).toEqual([{ orderId: "early", bags: 10, price: 305 }]);
     expect(clearCallAuction(10, 300, [{ id: "low", price: 299, bags: 10, seq: 0 }])).toEqual({ price: null, fills: [] });
   });
-  it("continuous: fills at the resting ask, up to what remains", () => {
-    expect(matchContinuous({ price: 140, bags: 25 }, { price: 145, bags: 30 })).toEqual({ price: 140, bags: 25 });
+  it("continuous: D50: fills at the bid price (never revealing the reserve), up to what remains", () => {
+    expect(matchContinuous({ price: 140, bags: 25 }, { price: 145, bags: 30 })).toEqual({ price: 145, bags: 25 });
     expect(matchContinuous({ price: 140, bags: 25 }, { price: 139, bags: 5 })).toBeNull();
   });
   it("price step", () => {

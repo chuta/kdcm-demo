@@ -9,6 +9,7 @@ export type ContractChanges = Partial<
     ContractSpec,
     | "name" | "permittedGrades" | "qualityCriteria" | "requiredSchemeIds" | "optionalSchemeIds" | "minBags" | "maxBags"
     | "priceStep" | "priceLimitPct" | "deliveryCenters" | "deliveryTerms" | "deliveryPeriodDays" | "settlementDays" | "matchingMode"
+    | "referencePrice" | "sellerDecisionMins"
   >
 > & { changeNote?: string };
 
@@ -34,6 +35,9 @@ export function validateContract(ctx: Ctx, c: ContractSpec): void {
   if (!(c.minBags > 0) || c.maxBags < c.minBags) refuse("invalid", "Minimum and maximum quantity are inconsistent.");
   if (!(c.priceStep > 0)) refuse("invalid", "The minimum price step must be more than zero.");
   if (!(c.priceLimitPct >= 0 && c.priceLimitPct <= 0.5)) refuse("invalid", "The daily price limit must be between 0% (no limit) and 50%.");
+  if (c.referencePrice !== undefined && c.referencePrice !== null && !(c.referencePrice >= 0)) refuse("invalid", "The reference price cannot be negative.");
+  if (c.sellerDecisionMins !== undefined && !(c.sellerDecisionMins >= 0 && c.sellerDecisionMins <= 1440)) refuse("invalid", "The seller decision window must be between 0 (off) and 1,440 minutes.");
+  if (c.sellerDecisionMins && c.matchingMode !== "call") refuse("invalid", "A seller decision window applies only to call auctions.");
   if (!(c.settlementDays > 0)) refuse("invalid", "Settlement days must be more than zero.");
   if (c.deliveryCenters.length === 0) refuse("invalid", "At least one delivery center is required.");
 }

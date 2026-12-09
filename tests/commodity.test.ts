@@ -71,9 +71,9 @@ describe("Adding a commodity through configuration (D48)", () => {
     const r = trading.placeOrder(as(USERS.daniel), { listingId: l.id, price: 32.5, bags: 100 });
     expect(r.ok).toBe(true);
     const t = r.ok ? r.trades[0] : undefined!;
-    expect(t).toMatchObject({ price: 32, bags: 100, grade: "Grade 1", buyerId: IDS.easb });
+    expect(t).toMatchObject({ price: 32.5, bags: 100, grade: "Grade 1", buyerId: IDS.easb });
     st.confirmPayment(as(USERS.esther), t.id, "HSB-500");
     expect(st.confirmRelease(as(USERS.samuel), t.id, "REL-500").status).toBe("settled");
-    expect(marketBoard(store).find((x) => x.symbol === "MZW-G1-NBO")).toMatchObject({ last: 32, trades: 1 });
+    expect(marketBoard(store).find((x) => x.symbol === "MZW-G1-NBO")).toMatchObject({ last: 32.5, trades: 1 });
   });
 });

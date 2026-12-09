@@ -6,7 +6,8 @@ import { Card, Grid, KV, Note, Page, Sim, Status, Table } from "@/ui/kit";
 import { lotTimeline } from "@/domain/queries";
 import { computeFees } from "@/domain/fees";
 import { Ctx } from "@/domain/context";
-import { priceBand } from "@/domain/commands/trading";
+import { activeSession, priceBand } from "@/domain/commands/trading";
+import { canSeeReserve, publicOutcome } from "@/domain/reserve";
 import { store } from "@/server/market";
 import { requireUser } from "@/server/session";
 
@@ -38,16 +39,22 @@ export default async function LotPage({ params }: { params: Promise<{ id: string
   const clients = user.role === "broker" ? s.list("brokerClients").filter((b) => b.brokerId === me.id) : [];
   const canBid = listing?.status === "published" && ["buyer", "broker"].includes(user.role);
   const band = contract ? priceBand(Ctx.system(s), contract, lot.grade) : undefined;
+  // D50: the reserve is sealed. Only the seller, its agent and the exchange see it.
+  const seesReserve = !!listing && canSeeReserve(s, user, listing.sellerId);
+  const actsForSeller = !!listing && seesReserve && !["admin", "compliance"].includes(user.role);
+  const catalogueOpen = !!listing && (["draft", "pending_approval"].includes(listing.status) || (listing.status === "published" && !activeSession(Ctx.system(s), listing.contractId)));
+  const results = listing ? s.list("saleResults").filter((r) => r.lotId === id).sort((a, b) => b.at.localeCompare(a.at)) : [];
+  const basis = band?.reference;
   // D49: what the bidder can afford, so a refusal for funds is no surprise.
   const fundsFor = (pid: string) => {
     const a = s.list("accounts").find((x) => x.participantId === pid);
     const avail = a ? Math.round((a.balance - a.held) * 100) / 100 : 0;
     let bags = 0;
-    if (listing) for (let n = listing.remainingBags; n > 0; n--) if (computeFees(listing.reservePrice, n, cfg.fees, user.role === "broker").buyerTotal <= avail) { bags = n; break; }
+    if (listing && basis) for (let n = listing.remainingBags; n > 0; n--) if (computeFees(basis, n, cfg.fees, user.role === "broker").buyerTotal <= avail) { bags = n; break; }
     return { avail, bags };
   };
   const bidders = user.role === "broker" ? clients.map((c) => ({ id: c.clientId, ...fundsFor(c.clientId) })) : [{ id: me.id, ...fundsFor(me.id) }];
-  const hint = listing ? computeFees(listing.reservePrice, Math.min(10, listing.remainingBags), cfg.fees, user.role === "broker") : undefined;
+  const hint = listing ? computeFees(100, 1, cfg.fees, user.role === "broker") : undefined;
 
   return (
     <Page title={`Lot ${lot.id}`} subtitle={`${name(lot.depositorId)} · ${lot.region} · ${lot.factory}`} actions={<Link href={`/lots/${id}/trace`} className="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm">Traceability</Link>}>
@@ -76,7 +83,7 @@ export default async function LotPage({ params }: { params: Promise<{ id: string
         <Card title={<>Listing {listing.ref} <span className="font-normal text-stone-500">· {contract.contractId} v{contract.version} · {contract.matchingMode === "call" ? "call auction" : "continuous"}</span></>} actions={<Status s={listing.status} />}>
           <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
             <div className="space-y-3">
-              <KV items={[["Reserve", `${money(listing.reservePrice)} per bag`], ["Bags remaining", `${listing.remainingBags} of ${listing.bags}`], ["Today's price limits", band ? <span key="b" data-testid="price-band">{money(band.lower)} to {money(band.upper)} <span className="text-stone-500">(±{Math.round(contract.priceLimitPct * 100)}% of {money(band.reference)}, last {band.grade} price)</span></span> : "None"], ["Session", session ? <span key="s">{session.name} <Status s={session.status} /></span> : "No session open"], ["Delivery", contract.deliveryCenters.join("; ")], ["Settlement", `DvP, T+${contract.settlementDays} working days`], ["Valid until", dateTime(listing.validUntil)]]} />
+              <KV items={[["Reserve", seesReserve ? <span key="r" data-testid="reserve-visible">{money(listing.reservePrice)} per bag <span className="text-xs text-stone-500">(sealed: only the seller, its agent and the exchange see it)</span></span> : <span key="r" data-testid="reserve-sealed" className="text-stone-500">Sealed. Bids below it are accepted; the lot sells only if the best bid meets it.</span>], ["Bags remaining", `${listing.remainingBags} of ${listing.bags}`], ["Today's price limits", band ? <span key="b" data-testid="price-band">{money(band.lower)} to {money(band.upper)} <span className="text-stone-500">(±{Math.round(contract.priceLimitPct * 100)}% of {money(band.reference)}, {band.tradeRef ? `last ${band.grade} price` : "contract reference price"})</span></span> : "None"], ["Session", session ? <span key="s">{session.name} <Status s={session.status} /></span> : "No session open"], ["Delivery", contract.deliveryCenters.join("; ")], ["Settlement", `DvP, T+${contract.settlementDays} working days`], ["Valid until", dateTime(listing.validUntil)]]} />
               {contract.matchingMode === "call" && <Note>Bids are collected during the session. At close, the highest bids fill first and everyone pays one clearing price: the lowest accepted bid. Bidder names are hidden.</Note>}
             </div>
             <div>
@@ -115,12 +122,19 @@ export default async function LotPage({ params }: { params: Promise<{ id: string
                   <div key={b.id}>
                     {user.role === "broker" && <b>{name(b.id)}: </b>}
                     Available to bid <b>{money(b.avail)}</b>.{" "}
-                    {b.bags > 0 ? <>At the reserve of {money(listing.reservePrice)} a bag, that covers up to <b>{b.bags} bags</b> including fees.</> : <>Not enough for one bag at the reserve of {money(listing.reservePrice)}.</>}
+                    {basis ? (b.bags > 0 ? <>At today&apos;s reference price of {money(basis)} a bag, that covers up to <b>{b.bags} bags</b> including fees.</> : <>Not enough for one bag at today&apos;s reference price of {money(basis)}.</>) : <>Your bid and fees are held from this when you submit.</>}
                     {user.role === "buyer" && <> <Link href="/buyer#fund" className="text-emerald-800 underline">Add funds</Link></>}
                   </div>
                 ))}
               </div>
               {hint && <p className="mt-2 text-xs text-stone-500">Buyer fees from configuration: {hint.lines.filter((l) => l.payer === "buyer").map((l) => `${l.label} ${+(l.rate * 100).toFixed(3)}%${l.toConfirm ? " (rate to confirm)" : ""}`).join(", ")}. Funds are checked at the settlement bank <Sim />.</p>}
+            </div>
+          )}
+          {actsForSeller && catalogueOpen && (
+            <div className="mt-4 rounded-md bg-stone-50 p-3" data-testid="reserve-change">
+              <div className="mb-2 text-sm font-semibold">Change the reserve</div>
+              <CommandForm cmd="listing.setReserve" inline testId="reserve" base={{ id: listing.id }} submit="Save reserve" success="Reserve changed. Buyers are not told." fields={[{ name: "reservePrice", label: "New reserve US$/bag", type: "number", defaultValue: listing.reservePrice, width: "140px", required: true, step: "any" }]} />
+              <p className="mt-1 text-xs text-stone-500">You can change it until the catalogue closes, when the next sale opens. Every change is in the audit log.</p>
             </div>
           )}
           {myOrders.length > 0 && (
@@ -132,6 +146,35 @@ export default async function LotPage({ params }: { params: Promise<{ id: string
               />
             </div>
           )}
+        </Card>
+      )}
+
+      {results.length > 0 && (
+        <Card title="Sale results" actions={seesReserve ? <span className="text-xs text-stone-500">Best bid and reserve: visible to the seller and the exchange only</span> : undefined}>
+          <div data-testid="sale-results"><Table
+            head={["Sale", "Outcome", "Bags sold", "Price", ...(seesReserve ? ["Best bid", "Reserve", "Gap", ""] : [])]}
+            rows={results.map((r) => {
+              const o = publicOutcome(r);
+              const waiting = r.outcome === "awaiting_seller";
+              return [
+                r.sessionName,
+                waiting && !seesReserve ? "Not sold" : waiting ? <span key="o" className="font-semibold text-amber-800">Awaiting your decision until {dateTime(r.decisionUntil)}</span> : <b key="o" data-testid={`outcome-${r.sessionName}`}>{o.label}</b>,
+                o.bags ?? "—",
+                o.price !== undefined ? money(o.price) : "—",
+                ...(seesReserve ? [
+                  r.bestBid !== undefined ? money(r.bestBid) : "No bids",
+                  money(r.reserve),
+                  r.bestBid !== undefined && r.bestBid < r.reserve ? <span key="g" className="text-rose-800">{money(r.reserve - r.bestBid)} below</span> : "—",
+                  waiting && actsForSeller ? (
+                    <span key="d" className="flex gap-2">
+                      <ActionButton cmd="sale.acceptBestBid" args={{ id: r.id }} label={`Accept ${money(r.bestBid!)}`} kind="primary" success="Best bid accepted: the lot is sold." testId={`accept-${r.id}`} />
+                      <ActionButton cmd="sale.declineBestBid" args={{ id: r.id }} label="Decline" success="Declined: the lot is not sold." testId={`decline-${r.id}`} />
+                    </span>
+                  ) : null,
+                ] : []),
+              ];
+            })}
+          /></div>
         </Card>
       )}
 

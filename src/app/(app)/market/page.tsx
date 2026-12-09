@@ -1,6 +1,6 @@
 import { dateTime, money } from "@/ui/format";
 import { Card, LotLink, Page, Stat, Status, Table } from "@/ui/kit";
-import { marketData } from "@/domain/queries";
+import { marketData, publicSaleResults } from "@/domain/queries";
 import { marketBoard, marketStatus, TRADING_HOURS } from "@/domain/board";
 import { Change, Sparkline, StatusPill } from "@/ui/board";
 import { formatDate } from "@/domain/clock";
@@ -10,6 +10,7 @@ import { store } from "@/server/market";
 export default async function Market() {
   const s = store();
   const m = marketData(s);
+  const results = publicSaleResults(s);
   const board = marketBoard(s);
   const status = marketStatus(s);
   const units = s.list("commodities").map((c) => `${c.name.toLowerCase()}: ${c.unit}`).join("; ");
@@ -40,7 +41,7 @@ export default async function Market() {
         </div>
         <p className="mt-2 text-xs text-stone-500">
           Symbols read category, grade and delivery centre: ARA-AA-NBO is Arabica AA delivered at Nairobi. Change is against the symbol&apos;s previous trade.
-          Today&apos;s limits come from the contract (±10% in v1) around the grade&apos;s last price before today; bids outside them are refused.
+          Today&apos;s limits come from the contract (±10% in v1) around the grade&apos;s last price before today, never from a seller&apos;s reserve; bids outside them are refused.
         </p>
       </Card>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -74,6 +75,15 @@ export default async function Market() {
           })}
         </svg>
         <p className="mt-1 text-xs text-stone-500">Weeks start on Monday. Hover a bar for bags and value.</p>
+      </Card>
+      <Card title="Sale results" actions={<span className="text-xs text-stone-500">Clearing prices only. Reserve prices are sealed and never published.</span>}>
+        <div data-testid="public-sale-results">
+          <Table
+            empty="No sale has closed yet."
+            head={["Sale", "Lot", "Grade", "Outcome", "Bags sold", "Price (US$/unit)"]}
+            rows={results.map((r) => [r.sale, <LotLink key="l" id={r.lotId} />, r.grade, r.outcome === "Sold" ? <b key="o">Sold</b> : <span key="o" className="text-stone-500">{r.outcome}</span>, r.bags ?? "—", r.price !== undefined ? money(r.price) : "—"])}
+          />
+        </div>
       </Card>
       <Card title="Recent trades">
         <Table

@@ -236,6 +236,10 @@ export interface ContractSpec {
   priceStep: number;
   /** Daily price limit: bids must be within this fraction of the reference price (0 = no limit). */
   priceLimitPct: number;
+  /** D50: reference for the price band when a grade has no trade before today (US$; optional). */
+  referencePrice?: number;
+  /** D50: minutes after a call auction in which a seller may accept a best bid below the reserve (0 or unset = off). */
+  sellerDecisionMins?: number;
   deliveryCenters: string[];
   deliveryTerms: string;
   deliveryPeriodDays: number;
@@ -269,6 +273,31 @@ export interface Listing {
   status: ListingStatus;
   statusReason?: string;
   history: StatusHistoryEntry<ListingStatus>[];
+}
+
+/**
+ * D50: the outcome of one listing in one sale. The reserve and the best bid are restricted:
+ * only the seller, the seller's agent and the exchange may see them.
+ */
+export interface SaleResult {
+  id: string;
+  sessionId: string;
+  sessionName: string;
+  listingId: string;
+  lotId: string;
+  sellerId: string;
+  contractId: string;
+  outcome: "sold" | "not_sold" | "awaiting_seller";
+  bagsOffered: number;
+  bagsSold: number;
+  clearingPrice?: number; // public once sold
+  bestBid?: number; // restricted
+  reserve: number; // restricted
+  bids: number;
+  decisionUntil?: ISODate;
+  decision?: "accepted" | "declined" | "lapsed";
+  decidedAt?: ISODate;
+  at: ISODate;
 }
 
 export type SessionStatus = "closed" | "open" | "halted";

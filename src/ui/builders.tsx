@@ -64,7 +64,7 @@ export function SchemeBuilder({ categories, params }: { categories: { id: string
 
 export function ContractEditor({ contractId, current, schemes, grades }: {
   contractId: string;
-  current: { deliveryCenters: string[]; priceStep: number; priceLimitPct: number; minBags: number; maxBags: number; optionalSchemeIds: string[]; permittedGrades: string[]; matchingMode: string; settlementDays: number };
+  current: { deliveryCenters: string[]; priceStep: number; priceLimitPct: number; minBags: number; maxBags: number; optionalSchemeIds: string[]; permittedGrades: string[]; matchingMode: string; settlementDays: number; referencePrice?: number; sellerDecisionMins?: number };
   schemes: { id: string; name: string }[];
   grades: string[];
 }) {
@@ -78,6 +78,8 @@ export function ContractEditor({ contractId, current, schemes, grades }: {
   const [gr, setGr] = useState(current.permittedGrades);
   const [mode, setMode] = useState(current.matchingMode);
   const [note, setNote] = useState("");
+  const [refPrice, setRefPrice] = useState(current.referencePrice ? String(current.referencePrice) : "");
+  const [decisionWin, setDecisionWin] = useState(String(current.sellerDecisionMins ?? 0));
   return (
     <form
       data-testid={`contract-editor-${contractId}`}
@@ -88,7 +90,7 @@ export function ContractEditor({ contractId, current, schemes, grades }: {
           contractId,
           changes: {
             deliveryCenters: centers.split("\n").map((x) => x.trim()).filter(Boolean),
-            priceStep: Number(step), priceLimitPct: Number(limit) / 100, minBags: Number(minB), maxBags: Number(maxB), optionalSchemeIds: opt, permittedGrades: gr, matchingMode: mode, changeNote: note || undefined,
+            priceStep: Number(step), priceLimitPct: Number(limit) / 100, minBags: Number(minB), maxBags: Number(maxB), optionalSchemeIds: opt, permittedGrades: gr, matchingMode: mode, referencePrice: refPrice ? Number(refPrice) : undefined, sellerDecisionMins: mode === "call" ? Number(decisionWin || 0) : 0, changeNote: note || undefined,
           },
         }, "Saved as a draft version. The approved version is unchanged.");
       }}
@@ -100,7 +102,9 @@ export function ContractEditor({ contractId, current, schemes, grades }: {
         <div className="flex flex-col gap-1"><label>Daily price limit (±%)</label><input data-testid="contract-price-limit" value={limit} onChange={(e) => setLimit(e.target.value)} /></div>
         <div className="flex flex-col gap-1"><label>Min bags per listing</label><input value={minB} onChange={(e) => setMinB(e.target.value)} /></div>
         <div className="flex flex-col gap-1"><label>Max bags per listing</label><input value={maxB} onChange={(e) => setMaxB(e.target.value)} /></div>
-        <div className="col-span-4 flex flex-col gap-1"><label>Change note</label><input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why this version" /></div>
+        <div className="flex flex-col gap-1"><label>Reference price if a grade has no trade (US$)</label><input data-testid="contract-reference" value={refPrice} onChange={(e) => setRefPrice(e.target.value)} placeholder="optional" /></div>
+        <div className="flex flex-col gap-1"><label>Seller decision window (minutes, 0 = off)</label><input data-testid="contract-decision-window" value={decisionWin} disabled={mode !== "call"} onChange={(e) => setDecisionWin(e.target.value)} /></div>
+        <div className="col-span-2 flex flex-col gap-1"><label>Change note</label><input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why this version" /></div>
       </div>
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <span className="text-xs font-medium text-stone-600">Permitted grades:</span>

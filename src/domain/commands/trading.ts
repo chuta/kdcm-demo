@@ -9,6 +9,7 @@ import { assertTransition } from "../stateMachines";
 import type { ContractSpec, Listing, Order, SurveillanceAlert, Trade, TradingSession } from "../types";
 import { accountOf, availableFunds, placeHold, releaseHold, resizeHold } from "./funds";
 import { endListing } from "./listings";
+import { recordSaleResult } from "./sale";
 import { setInventoryState } from "./warehouse";
 
 // ---------- Sessions ----------
@@ -53,19 +54,39 @@ export function setKillSwitch(ctx: Ctx, on: boolean): void {
   if (on) for (const s of ctx.filter("sessions", (s) => s.status === "open")) setSession(ctx, s, "halted", "session.halted", {});
 }
 
-/** Close a session. In call mode this runs the auction for every listing in the sale. */
+/**
+ * Close a session. In call mode this runs the auction for every listing in the sale.
+ * D50: every listing in the sale gets a result: sold, not sold, or awaiting the seller's decision.
+ */
 export function closeSession(ctx: Ctx, sessionId: string): { session: TradingSession; trades: Trade[] } {
   ctx.authorize("session.close");
   const s = ctx.get("sessions", sessionId, "Session");
   if (s.status === "closed") refuse("invalid_transition", `${s.name} is already closed.`);
   const trades: Trade[] = [];
   const bidsIn = (l: Listing) => ctx.filter("orders", (o) => o.listingId === l.id && o.side === "buy" && o.sessionId === s.id && ["open", "partially_filled"].includes(o.status));
-  for (const l of ctx.filter("listings", (l) => l.contractId === s.contractId && l.status === "published")) {
+  const inSale = (l: Listing) => l.status === "published" || (s.mode === "continuous" && !!ctx.find("orders", (o) => o.listingId === l.id && o.side === "buy" && o.sessionId === s.id));
+  for (const l of ctx.filter("listings", (l) => l.contractId === s.contractId && inSale(l))) {
     const bids = bidsIn(l);
-    if (s.mode === "call" && bids.length) {
-      const result = clearCallAuction(l.remainingBags, l.reservePrice, bids.map((o) => ({ id: o.id, price: o.price, bags: o.bags - o.filledBags, seq: o.seq })));
-      for (const f of result.fills) trades.push(executeFill(ctx, ctx.get("listings", l.id), ctx.get("orders", f.orderId), f.bags, f.price));
+    const placed = ctx.filter("orders", (o) => o.listingId === l.id && o.side === "buy" && o.sessionId === s.id && o.status !== "rejected");
+    const bestBid = placed.length ? Math.max(...placed.map((o) => o.price)) : undefined;
+    let sold: Trade[];
+    let offered = l.remainingBags;
+    if (s.mode === "call") {
+      sold = [];
+      if (bids.length) {
+        const result = clearCallAuction(l.remainingBags, l.reservePrice, bids.map((o) => ({ id: o.id, price: o.price, bags: o.bags - o.filledBags, seq: o.seq })));
+        for (const f of result.fills) sold.push(executeFill(ctx, ctx.get("listings", l.id), ctx.get("orders", f.orderId), f.bags, f.price));
+      }
+    } else {
+      const ids = new Set(placed.map((o) => o.id));
+      sold = ctx.filter("trades", (t) => ids.has(t.buyOrderId));
+      offered += sold.reduce((n, t) => n + t.bags, 0);
     }
+    trades.push(...(s.mode === "call" ? sold : []));
+    const soldBags = sold.reduce((n, t) => n + t.bags, 0);
+    const price = soldBags ? cents(sold.reduce((v, t) => v + t.price * t.bags, 0) / soldBags) : undefined;
+    const awaiting = recordSaleResult(ctx, s, l, offered, soldBags, price, bestBid, placed.length);
+    if (awaiting) continue; // bids and their funds stay held until the seller decides
     for (const o of bidsIn(ctx.get("listings", l.id))) {
       if (o.holdId) releaseHold(ctx, o.holdId, `${s.name} closed`);
       ctx.save("orders", { ...o, status: "expired" }, "order.expired", `${s.name} closed`);
@@ -115,11 +136,13 @@ export function priceBand(ctx: Ctx, contract: ContractSpec, grade: string): Pric
   const ref = ctx
     .filter("trades", (t) => t.grade === grade && eatDate(t.executedAt) < today && !failed.has(t.id))
     .sort((a, b) => b.executedAt.localeCompare(a.executedAt) || b.ref.localeCompare(a.ref))[0];
-  if (!ref) return undefined;
+  // D50: with no trade of the grade yet, the contract's reference price, never the reserve.
+  const reference = ref?.price ?? contract.referencePrice;
+  if (!reference) return undefined;
   const step = contract.priceStep;
-  const lower = Math.round(Math.ceil((ref.price * (1 - contract.priceLimitPct)) / step - 1e-9) * step * 100) / 100;
-  const upper = Math.round(Math.floor((ref.price * (1 + contract.priceLimitPct)) / step + 1e-9) * step * 100) / 100;
-  return { grade, reference: ref.price, lower, upper, tradeRef: ref.ref };
+  const lower = Math.round(Math.ceil((reference * (1 - contract.priceLimitPct)) / step - 1e-9) * step * 100) / 100;
+  const upper = Math.round(Math.floor((reference * (1 + contract.priceLimitPct)) / step + 1e-9) * step * 100) / 100;
+  return { grade, reference, lower, upper, tradeRef: ref?.ref ?? "" };
 }
 
 /**
@@ -150,7 +173,8 @@ export function preTradeCheck(ctx: Ctx, clientId: string, brokerId: string | und
   // 3a. Daily price limits (D41): a band around the last price of the grade before today.
   const band = priceBand(ctx, contract, ctx.get("lots", l.lotId).grade);
   if (band && (price < band.lower || price > band.upper)) {
-    refuse("price_limit", `${usd(price)} is outside today's price limits of ${usd(band.lower)} to ${usd(band.upper)} (±${Math.round(contract.priceLimitPct * 100)}% of ${usd(band.reference)}, the last ${band.grade} price before today).`);
+    const basis = band.tradeRef ? `the last ${band.grade} price before today` : `the contract's reference price`;
+    refuse("price_limit", `${usd(price)} is outside today's price limits of ${usd(band.lower)} to ${usd(band.upper)} (±${Math.round(contract.priceLimitPct * 100)}% of ${usd(band.reference)}, ${basis}).`);
   }
   // 4. Quantity.
   if (!Number.isInteger(bags) || bags < 1) refuse("quantity", "Quantity must be a whole number of bags.");

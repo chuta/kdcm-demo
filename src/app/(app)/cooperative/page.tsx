@@ -4,9 +4,10 @@ import { ActionButton } from "@/ui/client";
 import { dateTime, kes, money } from "@/ui/format";
 import { Card, LotLink, Page, Sim, Stat, Status, Table, ViewingNote } from "@/ui/kit";
 import { lotContractMap } from "@/domain/queries";
+import { canSeeReserve } from "@/domain/reserve";
 import { DeliveryForm } from "@/ui/deliveryForm";
 import { addDays } from "@/domain/clock";
-import { workspace } from "@/server/view";
+import { reserveText, workspace } from "@/server/view";
 
 export default async function Cooperative() {
   const w = await workspace("cooperative");
@@ -16,6 +17,7 @@ export default async function Cooperative() {
   const listings = s.list("listings").filter((l) => l.sellerId === me.id).sort((a, b) => b.ref.localeCompare(a.ref));
   const trades = s.list("trades").filter((t) => t.sellerId === me.id).sort((a, b) => b.executedAt.localeCompare(a.executedAt));
   const account = s.list("accounts").find((a) => a.participantId === me.id);
+  const results = s.list("saleResults").filter((r) => r.sellerId === me.id).sort((a, b) => b.at.localeCompare(a.at));
   const kesPaid = s.list("settlements").filter((st) => st.status === "settled" && trades.some((t) => t.id === st.tradeId)).reduce((a, st) => a + st.payoutKes, 0);
   const allLots = s.list("lots").map((l) => Number(l.id.match(/(\d+)$/)?.[1] ?? 0));
   const nextLotId = `KD-${String(Math.max(0, ...allLots) + 1).padStart(4, "0")}`;
@@ -94,7 +96,7 @@ export default async function Cooperative() {
             const c = s.get("contracts", l.contractSpecId)!;
             const bids = s.list("orders").filter((o) => o.listingId === l.id && o.side === "buy" && ["open", "partially_filled"].includes(o.status));
             return [
-              l.ref, <LotLink key="l" id={l.lotId} />, `${c.contractId} v${c.version}`, l.bags, l.remainingBags, money(l.reservePrice),
+              l.ref, <LotLink key="l" id={l.lotId} />, `${c.contractId} v${c.version}`, l.bags, l.remainingBags, reserveText(s, w.user, l),
               bids.length ? `${bids.length} (best ${money(Math.max(...bids.map((b) => b.price)))})` : "—",
               <span key="s" className="flex flex-col gap-0.5"><Status s={l.status} />{l.statusReason && l.status !== "published" && <span className="text-xs text-stone-500">{l.statusReason}</span>}</span>,
               ["draft", "pending_approval", "published"].includes(l.status) ? <ActionButton key="a" cmd="listing.withdraw" args={{ id: l.id }} label="Withdraw" kind="danger" confirm="Withdraw this listing? Open bids are cancelled." success="Listing withdrawn." /> : null,
@@ -102,6 +104,34 @@ export default async function Cooperative() {
           })}
         />
       </Card>
+
+      {results.length > 0 && (
+        <Card title="Sale results" actions={<span className="text-xs text-stone-500">Reserve, best bid and gap are visible to you and the exchange only. Buyers see &quot;Sold at&quot; or &quot;Not sold&quot;.</span>}>
+          <div data-testid="coop-sale-results">
+            <Table
+              head={["Sale", "Lot", "Outcome", "Bags sold", "Price", "Best bid", "Reserve", "Gap", ""]}
+              rows={results.slice(0, 12).map((r) => {
+                const sees = canSeeReserve(s, w.user, r.sellerId);
+                const waiting = r.outcome === "awaiting_seller";
+                return [
+                  r.sessionName, <LotLink key="l" id={r.lotId} />,
+                  waiting ? <span key="o" className="font-semibold text-amber-800">Awaiting your decision until {dateTime(r.decisionUntil)}</span> : <Status key="o" s={r.outcome} />,
+                  r.bagsSold || "—", r.clearingPrice !== undefined ? money(r.clearingPrice) : "—",
+                  sees ? (r.bestBid !== undefined ? money(r.bestBid) : "No bids") : "Sealed",
+                  sees ? money(r.reserve) : "Sealed",
+                  sees && r.bestBid !== undefined && r.bestBid < r.reserve ? <span key="g" className="text-rose-800">{money(r.reserve - r.bestBid)} below</span> : "—",
+                  waiting && w.isSelf ? (
+                    <span key="d" className="flex gap-2">
+                      <ActionButton cmd="sale.acceptBestBid" args={{ id: r.id }} label={`Accept ${money(r.bestBid!)}`} kind="primary" success="Best bid accepted: the lot is sold." testId={`accept-${r.lotId}`} />
+                      <ActionButton cmd="sale.declineBestBid" args={{ id: r.id }} label="Decline" success="Declined: the lot is not sold." testId={`decline-${r.lotId}`} />
+                    </span>
+                  ) : null,
+                ];
+              })}
+            />
+          </div>
+        </Card>
+      )}
 
       <Card title="Sales and payouts" sim="Settlement bank">
         <Table

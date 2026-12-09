@@ -25,6 +25,8 @@ export const ACTIONS = {
   "listing.withdraw": ["cooperative", "admin"],
   "listing.publish": ["admin"],
   "listing.decline": ["admin"],
+  "listing.setReserve": ["cooperative", "broker", "admin"],
+  "sale.decide": ["cooperative", "broker", "admin"],
   "order.place": ["buyer", "broker"],
   "order.cancel": ["buyer", "broker"],
   "broker.acknowledgeDisclosure": ["broker", "buyer"],

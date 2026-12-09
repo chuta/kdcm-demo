@@ -1,7 +1,7 @@
 import { ActionButton } from "@/ui/client";
 import { dateTime, label, money } from "@/ui/format";
 import { Card, LotLink, Page, Sim, Status, Table, Tabs, ViewingNote } from "@/ui/kit";
-import { workspace } from "@/server/view";
+import { reserveText, workspace } from "@/server/view";
 import { ROLE_LABELS } from "@/domain/permissions";
 import { ADMIN_TABS } from "@/ui/tabs";
 
@@ -52,7 +52,7 @@ export default async function Admin() {
               s.get("participants", l.sellerId)!.name,
               `${c.contractId} v${c.version}`,
               l.bags,
-              money(l.reservePrice),
+              reserveText(s, w.user, l),
               dateTime(l.validUntil),
               <div key="a" className="flex gap-2">
                 <ActionButton cmd="listing.publish" args={{ id: l.id }} label="Approve and publish" kind="primary" success={`${l.ref} published.`} testId={`publish-${l.lotId}`} />
@@ -90,7 +90,7 @@ export default async function Admin() {
                       head={["Lot", "Grade", "Bags left", "Reserve", "Bids in session", "Best bid"]}
                       rows={listed.map((l) => {
                         const b = bids(l.id);
-                        return [<LotLink key="l" id={l.lotId} />, s.get("lots", l.lotId)!.grade, l.remainingBags, money(l.reservePrice), b.length, b.length ? money(Math.max(...b.map((x) => x.price))) : "—"];
+                        return [<LotLink key="l" id={l.lotId} />, s.get("lots", l.lotId)!.grade, l.remainingBags, reserveText(s, w.user, l), b.length, b.length ? money(Math.max(...b.map((x) => x.price))) : "—"];
                       })}
                     />
                   </div>

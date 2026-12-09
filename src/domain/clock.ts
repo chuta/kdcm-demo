@@ -18,6 +18,10 @@ export function addDays(iso: ISODate, days: number): ISODate {
   return new Date(new Date(iso).getTime() + days * DAY_MS).toISOString();
 }
 
+export function addMinutes(iso: ISODate, mins: number): ISODate {
+  return new Date(new Date(iso).getTime() + mins * 60_000).toISOString();
+}
+
 export function isWorkingDay(date: string, holidays: string[]): boolean {
   const dow = new Date(`${date}T00:00:00Z`).getUTCDay();
   return dow !== 0 && dow !== 6 && !holidays.includes(date);

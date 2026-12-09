@@ -672,3 +672,41 @@ any change.
   illustrative and set in configuration. Withdrawing USD to a KES account
   shows an indicative KES amount; the bank converts at its own rate.
 - All bank details are illustrative and labelled as not real.
+
+### D50 Sealed reserve prices (PRD v2, change 1)
+- **Who sees a reserve.** The seller, the seller's agent (a broker authorized
+  for that seller) and the exchange (admin and compliance). Nobody else: not
+  buyers, buyers' brokers, the settlement bank or the public, before or after
+  the sale. The signed-in user's own role decides, not the persona a
+  workspace happens to show, so opening the cooperative or admin screens as a
+  buyer shows "Sealed".
+- **Removed from buyer views.** The catalogue's reserve column and "Max
+  reserve" filter (replaced by today's price limits), the lot page's reserve
+  (shown as "Sealed"), and the funds panel's "bags at the reserve" (now at
+  today's reference price). Bidder screens never received the seller's
+  resting offer.
+- **Enforced on the server.** Exports now need a signed-in admin or
+  compliance user: they were open to anyone and the audit export's
+  before/after records carry every reserve. The audit screen shows statuses
+  only. A test checks that a sealed listing has no reserve field at all.
+- **Continuous trading fills at the bid price** (amends D11). Filling at the
+  resting offer would have printed the reserve as the trade price. A bid at or
+  above the reserve fills at its own price; a lower bid rests silently.
+- **Bid limits never come from the reserve.** They already used the grade's
+  last price before today (D41). A contract can now also set a reference
+  price for grades that have not traded yet.
+- **Bids below the reserve** are accepted like any other valid bid, with no
+  message. At close each listing gets a sale result: sold (clearing price and
+  bags) or not sold. Buyers and market data see "Sold at US$X" or "Not sold"
+  and nothing else; the seller and the exchange also see the best bid, the
+  reserve and the gap. An unsold listing stays published for the next sale
+  until it is withdrawn or expires.
+- **Seller decision window** (a contract setting, off by default; the coffee
+  rules are to confirm). When on, a call-auction lot whose best bid is below
+  the reserve waits for the seller for the set minutes, with the bids and
+  their funds still held. Accepting fills the best bid(s) at that price;
+  declining, or letting the window lapse when the demo clock moves, ends it
+  as not sold and releases the funds.
+- **Changing a reserve.** The seller or its agent can change it until the
+  catalogue closes, which we take to be when the next sale opens. Each change
+  is audited, with the value kept out of the audit screen.

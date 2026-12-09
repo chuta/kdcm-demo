@@ -1,6 +1,9 @@
 import "server-only";
 import { ROLE_LABELS } from "@/domain/permissions";
 import type { Role, User } from "@/domain/types";
+import { canSeeReserve } from "@/domain/reserve";
+import { money } from "@/ui/format";
+import type { Store } from "@/domain/store";
 import { store } from "./market";
 import { requireUser } from "./session";
 
@@ -31,4 +34,9 @@ export function pickerUsers() {
     org: s.get("participants", u.participantId)!.name,
     group: main.has(u.id) ? "Demo roles" : "More participants",
   }));
+}
+
+/** D50: a reserve cell for a table. The signed-in user's own rights decide, never the persona shown. */
+export function reserveText(s: Store, user: { role: Role; participantId: string }, l: { reservePrice: number; sellerId: string }): string {
+  return canSeeReserve(s, user, l.sellerId) ? money(l.reservePrice) : "Sealed";
 }

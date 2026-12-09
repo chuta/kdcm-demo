@@ -80,11 +80,11 @@ export default async function Sandbox() {
       </Card>
       <Card title="Records and the test report">
         <div className="flex flex-wrap gap-2 text-sm">
-          {[["audit", "Audit log"], ["trades", "Trades"], ["settlements", "Settlements and exceptions"], ["inventory", "Inventory"], ["certifications", "Certification status"], ["participants", "Participant activity"]].map(([k, t]) => (
+          {[["audit", "Audit log"], ["trades", "Trades"], ["settlements", "Settlements and exceptions"], ["inventory", "Inventory"], ["certifications", "Certification status"], ["participants", "Participant activity"], ["sales", "Sale results (restricted)"]].map(([k, t]) => (
             <a key={k} href={`/api/export/${k}`} className="rounded-md border border-stone-300 px-3 py-1.5 hover:bg-stone-50">{t} (CSV)</a>
           ))}
         </div>
-        <p className="mt-2 text-xs text-stone-500">Every export is labeled &quot;Test environment: illustrative data&quot;.</p>
+        <p className="mt-2 text-xs text-stone-500">Every export is labeled &quot;Test environment: illustrative data&quot;. Exports are for the exchange administrator and compliance only, because they carry restricted data such as reserve prices.</p>
       </Card>
       <Card title="Innovation layer (optional)">
         <p className="text-sm text-stone-600">Off by default. When on, it would show each receipt as a token on a simulated ledger with its ownership history. Not built for this demonstration unless approved; nothing token-related is visible while it is off.</p>

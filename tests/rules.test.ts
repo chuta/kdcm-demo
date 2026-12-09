@@ -377,7 +377,7 @@ describe("Rule 13: halt and kill switch refuse new orders; open orders stay", ()
 });
 
 describe("Continuous matching, partial fills and receipt split (Robusta, KD-0430)", () => {
-  it("fills at the resting ask, splits inventory at trade and the receipt at settlement", () => {
+  it("D50: fills at the bid price, splits inventory at trade and the receipt at settlement", () => {
     const f = fresh();
     const { as, store } = f;
     const rec = store.list("certifications").find((c) => c.lotId === "KD-0430")!;
@@ -393,7 +393,7 @@ describe("Continuous matching, partial fills and receipt split (Robusta, KD-0430
     const r = trading.placeOrder(as(USERS.daniel), { listingId: l.id, price: 145, bags: 10 });
     expect(r.ok).toBe(true);
     const t = r.ok ? r.trades[0] : undefined!;
-    expect(t).toMatchObject({ price: 140, bags: 10, buyerId: IDS.easb });
+    expect(t).toMatchObject({ price: 145, bags: 10, buyerId: IDS.easb });
     expect(store.get("listings", l.id)!.remainingBags).toBe(15);
     expect(store.get("inventory", t.inventoryId)).toMatchObject({ bags: 10, state: "traded" });
     st.confirmPayment(as(USERS.esther), t.id, "HSB-430");

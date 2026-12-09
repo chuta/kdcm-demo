@@ -53,6 +53,26 @@ export function marketData(store: Store, opts: { from?: ISODate; to?: ISODate; c
   };
 }
 
+/**
+ * D50: public sale results. Clearing prices and volumes only: an unsold lot shows "Not sold"
+ * with no price, and nothing about the reserve or the best bid.
+ */
+export function publicSaleResults(store: Store, limit = 15) {
+  return store
+    .list("saleResults")
+    .sort((a, b) => b.at.localeCompare(a.at) || a.lotId.localeCompare(b.lotId))
+    .slice(0, limit)
+    .map((r) => ({
+      sale: r.sessionName,
+      lotId: r.lotId,
+      grade: store.get("lots", r.lotId)?.grade ?? "",
+      at: r.at,
+      outcome: r.outcome === "sold" ? "Sold" : r.outcome === "awaiting_seller" ? "Result pending" : "Not sold",
+      bags: r.outcome === "sold" ? r.bagsSold : undefined,
+      price: r.outcome === "sold" ? r.clearingPrice : undefined,
+    }));
+}
+
 /** Public data shows trades that have not failed. Settled trades plus those still settling. */
 function settledOrExecuted(store: Store): Trade[] {
   const failed = new Set(store.list("settlements").filter((s) => s.status === "failed").map((s) => s.tradeId));

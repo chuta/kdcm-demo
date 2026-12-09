@@ -5,6 +5,7 @@ import { refuse } from "../errors";
 import type { LimitType, SandboxConfig, SurveillanceAlert, TradingLimit } from "../types";
 import { expireCertifications } from "./certify";
 import { expireListings } from "./listings";
+import { lapseSellerDecisions } from "./sale";
 import { failOverdueSettlements } from "./settlement";
 
 export function setLimit(ctx: Ctx, participantId: string, type: LimitType, value: number | null, commodityId?: string): TradingLimit | null {
@@ -46,6 +47,7 @@ export function runSweeps(ctx: Ctx) {
     certificationsExpired: expireCertifications(ctx).length,
     listingsExpired: expireListings(ctx).length,
     settlementsFailed: failOverdueSettlements(ctx).length,
+    sellerDecisionsLapsed: lapseSellerDecisions(ctx).length,
   };
 }
 

@@ -39,12 +39,13 @@ export function clearCallAuction(available: number, reserve: number, bids: Bid[]
 }
 
 /**
- * Continuous matching for one listing (DECISIONS D11): an incoming bid at or above the
- * ask fills immediately at the resting ask price, up to the remaining quantity.
+ * Continuous matching for one listing (DECISIONS D11, amended by D50): an incoming bid at or
+ * above the seller's sealed reserve fills immediately at the bid's own price, up to the remaining
+ * quantity. Filling at the reserve would publish it in every trade price.
  */
 export function matchContinuous(ask: { price: number; bags: number }, bid: { price: number; bags: number }): { bags: number; price: number } | null {
   if (ask.bags <= 0 || bid.price < ask.price) return null;
-  return { bags: Math.min(ask.bags, bid.bags), price: ask.price };
+  return { bags: Math.min(ask.bags, bid.bags), price: bid.price };
 }
 
 /** Rule 8: price must be a whole multiple of the step. */

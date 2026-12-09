@@ -14,6 +14,7 @@ import * as catalogue from "../domain/commands/catalogue";
 import * as certify from "../domain/commands/certify";
 import * as compliance from "../domain/commands/compliance";
 import * as contracts from "../domain/commands/contracts";
+import * as sale from "../domain/commands/sale";
 import * as listings from "../domain/commands/listings";
 import * as participants from "../domain/commands/participants";
 import * as settlement from "../domain/commands/settlement";
@@ -129,6 +130,9 @@ const COMMANDS: Record<string, Handler> = {
   "listing.publish": (c, a) => listings.publishListing(c, a.id),
   "listing.decline": (c, a) => listings.declineListing(c, a.id, a.reason),
   "listing.withdraw": (c, a) => listings.withdrawListing(c, a.id, a.reason),
+  "listing.setReserve": (c, a) => sale.setReserve(c, a.id, Number(a.reservePrice)),
+  "sale.acceptBestBid": (c, a) => sale.acceptBestBid(c, a.id),
+  "sale.declineBestBid": (c, a) => sale.declineBestBid(c, a.id),
 
   "order.place": (c, a) => trading.placeOrder(c, { listingId: a.listingId, price: Number(a.price), bags: Number(a.bags), clientId: a.clientId || undefined }),
   "order.cancel": (c, a) => trading.cancelOrder(c, a.id),

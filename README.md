@@ -137,11 +137,29 @@ held for open bids and unsettled trades cannot be spent twice or withdrawn.
 2. As **Esther** (settlement bank), **Incoming transfers** shows it; **Match
    and credit**. Daniel's balance and statement update.
 3. On any lot, the bid form shows the available funds and how many bags they
-   cover at the reserve price.
+   cover at today's reference price.
 4. Back as Daniel, **Withdraw funds**: **Withdraw all** (the available balance
    less the US$15 fee) or **Partial withdrawal**, to one of his registered bank
    accounts. A one-time code from the simulated authenticator confirms it; a
    wrong code is refused, and three cancel the request. The receipt follows.
+
+### Sealed reserves (optional segment)
+
+Buyers never see a seller's reserve (DECISIONS D50). Bid limits come from the
+grade's reference price, never the reserve.
+
+1. As **Daniel** (buyer), the catalogue has no reserve column. On **KD-0413**
+   the reserve reads "Sealed". Bid **285** for 20 bags: it is accepted.
+2. As the **admin**, **Close and run the auction** for Sale 49.
+3. Back as Daniel, KD-0413 shows **Not sold** and nothing else; so does
+   **Market data**.
+4. As **Peter** (Kiriti), the cooperative screen's **Sale results** show the
+   best bid was US$5 below the reserve. On the lot page, **Change the reserve**
+   for the next sale.
+
+A contract can also switch on a **seller decision window** (Exchange admin,
+Contracts), in which a seller may accept a best bid below its reserve after the
+auction. It is off by default.
 
 ### Switching roles
 
@@ -208,7 +226,7 @@ npm run e2e
 It resets the demo and plays every step through the real screens, then prints
 `PASS: hero-lot run of show`. `npm run e2e:membership` checks the membership
 application for all six types, including the refusals (missing fields, net
-worth below the minimum, ownership not adding up to 100%). `npm run e2e:funds` checks deposits, the bank's matching, funds on the bid form and both kinds of withdrawal. `npm run e2e:commodity` adds maize through the admin screens, approves its
+worth below the minimum, ownership not adding up to 100%). `npm run e2e:funds` checks deposits, the bank's matching, funds on the bid form and both kinds of withdrawal. `npm run e2e:reserve` checks that buyers never see a reserve, that a bid below it is accepted, and that the lot closes as "Not sold" with the gap shown to the seller only. `npm run e2e:commodity` adds maize through the admin screens, approves its
 contract, checks the board, and delivers and receives a maize lot. To remake the backup recording, start the app
 with the normal delay (`npm start`), then run `npm run e2e:record`. The video
 is written to `e2e/recordings/`.

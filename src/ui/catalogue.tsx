@@ -2,10 +2,16 @@ import Link from "next/link";
 import { money } from "@/ui/format";
 import { Card, LotLink, Status, Table } from "@/ui/kit";
 import type { Store } from "@/domain/store";
+import { Ctx } from "@/domain/context";
+import { priceBand } from "@/domain/commands/trading";
 
-export type Filters = { category?: string; grade?: string; cert?: string; region?: string; warehouse?: string; maxPrice?: string; minBags?: string };
+export type Filters = { category?: string; grade?: string; cert?: string; region?: string; warehouse?: string; minBags?: string };
 
-/** The sale catalogue: published listings with filters (M6). Shared with the broker screen. */
+/**
+ * The sale catalogue: published listings with filters (M6). Shared with the broker screen.
+ * D50: reserves are sealed, so the catalogue shows no reserve and cannot filter by it; it shows
+ * today's price limits, derived from the grade's reference price.
+ */
 export function catalogue(s: Store, f: Filters) {
   return s
     .list("listings")
@@ -15,7 +21,9 @@ export function catalogue(s: Store, f: Filters) {
       const certs = s.list("certifications").filter((c) => c.lotId === l.lotId && c.status === "approved");
       const session = s.list("sessions").find((x) => x.contractId === l.contractId && x.status !== "closed");
       const bids = s.list("orders").filter((o) => o.listingId === l.id && o.side === "buy" && ["open", "partially_filled"].includes(o.status));
-      return { l, lot, certs, session, bids, contract: s.get("contracts", l.contractSpecId)! };
+      const contract = s.get("contracts", l.contractSpecId)!;
+      const { reservePrice: _sealed, ...sealed } = l;
+      return { l: sealed, lot, certs, session, bids, contract, band: priceBand(Ctx.system(s), contract, lot.grade) };
     })
     .filter(({ l, lot, certs }) =>
       (!f.category || lot.categoryId === f.category) &&
@@ -23,7 +31,6 @@ export function catalogue(s: Store, f: Filters) {
       (!f.cert || certs.some((c) => c.schemeId === f.cert)) &&
       (!f.region || lot.region === f.region) &&
       (!f.warehouse || lot.warehouseId === f.warehouse) &&
-      (!f.maxPrice || l.reservePrice <= Number(f.maxPrice)) &&
       (!f.minBags || l.remainingBags >= Number(f.minBags)),
     )
     .sort((a, b) => a.lot.id.localeCompare(b.lot.id));
@@ -42,15 +49,14 @@ export function CatalogueCard({ s, f, action }: { s: Store; f: Filters; action: 
         <Sel name="cert" label="Certification" value={f.cert} options={s.list("schemes").filter((x) => x.id !== "sch-kdcm-quality").map((x) => [x.id, x.name])} />
         <Sel name="region" label="Region" value={f.region} options={regions.map((r) => [r, r])} />
         <Sel name="warehouse" label="Warehouse" value={f.warehouse} options={s.list("warehouses").map((w) => [w.id, w.name])} />
-        <div className="flex flex-col gap-1"><label htmlFor="maxPrice">Max reserve (US$)</label><input id="maxPrice" name="maxPrice" defaultValue={f.maxPrice} className="w-28" /></div>
         <div className="flex flex-col gap-1"><label htmlFor="minBags">Min bags</label><input id="minBags" name="minBags" defaultValue={f.minBags} className="w-20" /></div>
         <button className="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm">Filter</button>
         <Link href={action} className="text-sm text-stone-500 underline">Clear</Link>
       </form>
       <Table
         empty="No listings match."
-        head={["Lot", "Grade", "Cup", "Region", "Certifications", "Warehouse", "Bags", "Reserve (US$/bag)", "Contract", "Session", "Bids"]}
-        rows={rows.map(({ l, lot, certs, session, bids, contract }) => [
+        head={["Lot", "Grade", "Cup", "Region", "Certifications", "Warehouse", "Bags", "Today's limits (US$/bag)", "Contract", "Session", "Bids"]}
+        rows={rows.map(({ l, lot, certs, session, bids, contract, band }) => [
           <LotLink key="l" id={lot.id} />,
           <b key="g">{lot.grade}</b>,
           lot.cupScore ?? "—",
@@ -58,7 +64,7 @@ export function CatalogueCard({ s, f, action }: { s: Store; f: Filters; action: 
           <span key="c" className="text-xs">{certs.map((c) => s.get("schemes", c.schemeId)!.name).join(", ")}</span>,
           <span key="w" className="text-xs">{s.get("warehouses", lot.warehouseId)!.name}</span>,
           l.remainingBags,
-          money(l.reservePrice),
+          band ? <span key="b" className="num">{money(band.lower)}–{money(band.upper)}</span> : <span key="b" className="text-xs text-stone-500">No limit yet</span>,
           <span key="k" className="text-xs">{contract.contractId} v{contract.version}</span>,
           session ? <Status key="s" s={session.status} /> : <span key="s" className="text-xs text-stone-500">closed</span>,
           bids.length,

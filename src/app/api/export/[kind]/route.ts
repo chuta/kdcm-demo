@@ -1,8 +1,15 @@
 import { store } from "@/server/market";
+import { currentUser } from "@/server/session";
 import { certificationReport, inventoryReport, participantActivity, settlementReport, toCsv } from "@/domain/queries";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ kind: string }> }) {
   const { kind } = await params;
+  // D50: exports carry restricted data (the audit log holds every reserve), so only the
+  // exchange may download them. A signed-in demo user is required.
+  const user = await currentUser();
+  if (!user || !["admin", "compliance"].includes(user.role)) {
+    return new Response("Exports are available to the exchange administrator and compliance only.", { status: 403, headers: { "content-type": "text/plain; charset=utf-8" } });
+  }
   const s = store();
   const rows: Record<string, unknown>[] = (() => {
     switch (kind) {
@@ -12,6 +19,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ kind: s
       case "inventory": return inventoryReport(s);
       case "certifications": return certificationReport(s);
       case "participants": return participantActivity(s);
+      case "sales": return s.list("saleResults").map((r) => ({ sale: r.sessionName, lot: r.lotId, seller: s.get("participants", r.sellerId)?.name, outcome: r.outcome, bagsOffered: r.bagsOffered, bagsSold: r.bagsSold, clearingPrice: r.clearingPrice ?? "", bestBid: r.bestBid ?? "", reserve: r.reserve, decision: r.decision ?? "", at: r.at }));
       default: return [];
     }
   })();
